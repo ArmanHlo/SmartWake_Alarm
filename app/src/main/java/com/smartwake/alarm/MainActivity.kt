@@ -1,47 +1,50 @@
 package com.smartwake.alarm
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.smartwake.alarm.ui.theme.SmartWakeAlarmTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.smartwake.alarm.alarm.AlarmService
+import com.smartwake.alarm.uiscreen.AlarmScreen
+import com.smartwake.alarm.uiscreen.ChallengeScreen
 
 class MainActivity : ComponentActivity() {
+
+    private var showChallenge by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+
+        handleIntent(intent)
+
         setContent {
-            SmartWakeAlarmTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+            if (showChallenge) {
+                ChallengeScreen {
+                    stopAlarmAndClose()
                 }
+            } else {
+                AlarmScreen()
             }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent?.let {
+            handleIntent(it)
+        }
+    }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    SmartWakeAlarmTheme {
-        Greeting("Android")
+    private fun handleIntent(intent: Intent) {
+        showChallenge = intent.getBooleanExtra("SHOW_CHALLENGE", false)
+    }
+
+    private fun stopAlarmAndClose() {
+        stopService(Intent(this, AlarmService::class.java))
+        showChallenge = false
+        finish()
     }
 }
