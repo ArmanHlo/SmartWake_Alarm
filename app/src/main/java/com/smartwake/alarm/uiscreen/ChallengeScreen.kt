@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import com.smartwake.alarm.math.MathQuestionGenerator
 
 @Composable
@@ -43,7 +44,7 @@ fun ChallengeScreen(
         OutlinedTextField(
             value = input,
             onValueChange = {
-                if (it.length <= 4) { // prevent huge numbers
+                if (it.length <= 4) {
                     input = it
                 }
             },
@@ -80,5 +81,17 @@ fun ChallengeScreen(
                 color = MaterialTheme.colorScheme.error
             )
         }
+    }
+}
+
+/* -------------------- PREVIEW -------------------- */
+
+@Preview(showBackground = true)
+@Composable
+fun ChallengeScreenPreview() {
+    MaterialTheme {
+        ChallengeScreen(
+            onSolved = {}
+        )
     }
 }

@@ -5,39 +5,45 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
+import android.util.Log
 
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
 
-        // 🔑 Extract alarm ID (important for multiple alarms)
-        val alarmId = intent?.getIntExtra("ALARM_ID", -1) ?: -1
+        if (intent == null) return
 
-        // 🔔 Wake device briefly so service + notification work reliably
+        val alarmId = intent.getIntExtra("ALARM_ID", -1)
+        Log.d("AlarmReceiver", "Alarm fired → ID=$alarmId")
+
         val powerManager =
             context.getSystemService(Context.POWER_SERVICE) as PowerManager
 
+        // 🔋 Keep CPU alive while alarm service starts
         val wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
-            "SmartWake:AlarmWakeLock"
-        )
+            "SmartWake:AlarmWakeLock:$alarmId"
+        ).apply {
+            setReferenceCounted(false)
+            acquire(30_000) // ⏱ safety timeout
+        }
 
-        wakeLock.acquire(10_000) // 10 seconds max
-
-        // 🔊 Start foreground alarm service
         val serviceIntent = Intent(context, AlarmService::class.java).apply {
             putExtra("ALARM_ID", alarmId)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(serviceIntent)
-        } else {
-            context.startService(serviceIntent)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(serviceIntent)
+            } else {
+                context.startService(serviceIntent)
+            }
+        } catch (e: Exception) {
+            Log.e("AlarmReceiver", "Failed to start AlarmService", e)
+            if (wakeLock.isHeld) wakeLock.release()
         }
 
-        // 🔓 Release wakelock safely
-        if (wakeLock.isHeld) {
-            wakeLock.release()
-        }
+        // ❗ DO NOT release wakelock here
+        // AlarmService will release after sound starts
     }
 }

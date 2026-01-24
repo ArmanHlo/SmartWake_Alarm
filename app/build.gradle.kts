@@ -2,6 +2,9 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+
+    // 🔥 REQUIRED for Room (THIS WAS MISSING)
+    id("org.jetbrains.kotlin.kapt")
 }
 
 android {
@@ -27,34 +30,61 @@ android {
             )
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
     kotlinOptions {
         jvmTarget = "11"
     }
+
     buildFeatures {
         compose = true
     }
 }
 
+/* 🔥 REQUIRED for Room + KAPT */
+kapt {
+    correctErrorTypes = true
+}
+
 dependencies {
 
+    /* ---------- CORE ---------- */
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
+
+    /* ---------- COMPOSE ---------- */
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.foundation)
+
+    /* ---------- LIFECYCLE ---------- */
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+    /* ---------- ROOM (CRITICAL) ---------- */
+    implementation(libs.androidx.room.runtime.v270alpha01)
+    implementation(libs.androidx.room.ktx.v270alpha01)
+    implementation(libs.androidx.compose.runtime.saveable)
+    kapt(libs.androidx.room.compiler.v270alpha01)
+
+    // 🔥 THIS GENERATES AlarmDatabase_Impl
+    kapt(libs.androidx.room.compiler)
+
+    /* ---------- TEST ---------- */
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

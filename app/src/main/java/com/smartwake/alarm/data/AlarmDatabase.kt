@@ -1,0 +1,40 @@
+package com.smartwake.alarm.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+
+@Database(
+    entities = [AlarmEntity::class],
+    version = 1,
+    exportSchema = false
+)
+abstract class AlarmDatabase : RoomDatabase() {
+
+    abstract fun alarmDao(): AlarmDao
+
+    companion object {
+
+        @Volatile
+        private var INSTANCE: AlarmDatabase? = null
+
+        // ✅ SAFE global app context
+        lateinit var appContext: Context
+            private set
+
+        fun getDatabase(context: Context): AlarmDatabase {
+
+            // 🔥 ALWAYS initialize appContext here
+            appContext = context.applicationContext
+
+            return INSTANCE ?: synchronized(this) {
+                Room.databaseBuilder(
+                    appContext,
+                    AlarmDatabase::class.java,
+                    "alarm_database"
+                ).build().also { INSTANCE = it }
+            }
+        }
+    }
+}

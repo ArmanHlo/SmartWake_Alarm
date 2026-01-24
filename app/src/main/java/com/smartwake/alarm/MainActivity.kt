@@ -1,50 +1,100 @@
 package com.smartwake.alarm
 
+import android.Manifest
+import android.app.AlarmManager
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import com.smartwake.alarm.alarm.AlarmService
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
 import com.smartwake.alarm.uiscreen.AlarmScreen
-import com.smartwake.alarm.uiscreen.ChallengeScreen
 
 class MainActivity : ComponentActivity() {
 
-    private var showChallenge by mutableStateOf(false)
+    private val notificationPermissionLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { /* no-op */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        handleIntent(intent)
+        requestNotificationPermissionIfNeeded()
+        requestExactAlarmPermissionIfNeeded()
+        requestIgnoreBatteryOptimizationsIfNeeded()
 
         setContent {
-            if (showChallenge) {
-                ChallengeScreen {
-                    stopAlarmAndClose()
-                }
-            } else {
+            MaterialTheme {
                 AlarmScreen()
             }
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        intent?.let {
-            handleIntent(it)
+    /**
+     * 🔔 REQUIRED for full-screen alarm notification (Android 13+)
+     */
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(
+                Manifest.permission.POST_NOTIFICATIONS
+            )
         }
     }
 
-    private fun handleIntent(intent: Intent) {
-        showChallenge = intent.getBooleanExtra("SHOW_CHALLENGE", false)
+    /**
+     * ⏰ REQUIRED for alarms to fire on Android 12+
+     */
+    private fun requestExactAlarmPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+
+        val prefs = getSharedPreferences("smartwake_prefs", MODE_PRIVATE)
+        if (prefs.getBoolean("exact_alarm_asked", false)) return
+
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+
+        if (!alarmManager.canScheduleExactAlarms()) {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
+                ).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                startActivity(intent)
+            } catch (_: Exception) {
+            }
+        }
+
+        prefs.edit().putBoolean("exact_alarm_asked", true).apply()
     }
 
-    private fun stopAlarmAndClose() {
-        stopService(Intent(this, AlarmService::class.java))
-        showChallenge = false
-        finish()
+    /**
+     * 🔋 REQUIRED so alarms are not killed by Doze / OEM battery savers
+     */
+    private fun requestIgnoreBatteryOptimizationsIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+
+        val prefs = getSharedPreferences("smartwake_prefs", MODE_PRIVATE)
+        if (prefs.getBoolean("battery_opt_asked", false)) return
+
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+
+        if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+                ).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+            } catch (_: Exception) {
+            }
+        }
+
+        prefs.edit().putBoolean("battery_opt_asked", true).apply()
     }
 }
