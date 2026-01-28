@@ -9,7 +9,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import com.smartwake.alarm.alarm.AlarmService
-import com.smartwake.alarm.uiscreen.ChallengeScreen
+import com.smartwake.alarm.ui.screen.ChallengeScreen
 
 class AlarmActivity : ComponentActivity() {
 

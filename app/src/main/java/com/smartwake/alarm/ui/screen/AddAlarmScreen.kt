@@ -1,4 +1,4 @@
-package com.smartwake.alarm.uiscreen
+package com.smartwake.alarm.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

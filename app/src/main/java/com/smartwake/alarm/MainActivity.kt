@@ -11,8 +11,14 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
-import com.smartwake.alarm.uiscreen.AlarmScreen
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.rememberNavController
+import com.smartwake.alarm.ui.navigation.BottomBar
+import com.smartwake.alarm.ui.navigation.NavGraph
+import com.smartwake.alarm.ui.theme.SmartWakeAlarmTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -29,14 +35,25 @@ class MainActivity : ComponentActivity() {
         requestIgnoreBatteryOptimizationsIfNeeded()
 
         setContent {
-            MaterialTheme {
-                AlarmScreen()
+            SmartWakeAlarmTheme {
+                val navController = rememberNavController()
+
+                Scaffold(
+                    bottomBar = {
+                        BottomBar(navController)
+                    }
+                ) { padding ->
+                    Box(modifier = Modifier.padding(padding)) {
+                        NavGraph(navController)
+                    }
+                }
             }
         }
+
     }
 
     /**
-     * 🔔 REQUIRED for full-screen alarm notification (Android 13+)
+     * 🔔 Android 13+ Notification Permission
      */
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -47,7 +64,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * ⏰ REQUIRED for alarms to fire on Android 12+
+     * ⏰ Android 12+ Exact Alarm Permission
      */
     private fun requestExactAlarmPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -59,21 +76,18 @@ class MainActivity : ComponentActivity() {
 
         if (!alarmManager.canScheduleExactAlarms()) {
             try {
-                val intent = Intent(
-                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
-                ).apply {
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 }
                 startActivity(intent)
-            } catch (_: Exception) {
-            }
+            } catch (_: Exception) { }
         }
 
         prefs.edit().putBoolean("exact_alarm_asked", true).apply()
     }
 
     /**
-     * 🔋 REQUIRED so alarms are not killed by Doze / OEM battery savers
+     * 🔋 Battery Optimization Ignore Request
      */
     private fun requestIgnoreBatteryOptimizationsIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
@@ -85,14 +99,11 @@ class MainActivity : ComponentActivity() {
 
         if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
             try {
-                val intent = Intent(
-                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
-                ).apply {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                     data = Uri.parse("package:$packageName")
                 }
                 startActivity(intent)
-            } catch (_: Exception) {
-            }
+            } catch (_: Exception) { }
         }
 
         prefs.edit().putBoolean("battery_opt_asked", true).apply()

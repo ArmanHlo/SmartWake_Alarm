@@ -1,0 +1,36 @@
+package com.smartwake.alarm.ui.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import com.smartwake.alarm.ui.screen.AlarmScreen
+import com.smartwake.alarm.ui.screen.TimerScreen
+import com.smartwake.alarm.ui.screen.StopwatchScreen
+import com.smartwake.alarm.ui.screen.ProfileScreen
+
+
+@Composable
+fun NavGraph(navController: NavHostController) {
+    NavHost(
+        navController = navController,
+        startDestination = BottomNavItem.Alarm.route
+    ) {
+
+        composable(BottomNavItem.Alarm.route) {
+            AlarmScreen()
+        }
+
+        composable(BottomNavItem.Timer.route) {
+            TimerScreen()
+        }
+
+        composable(BottomNavItem.Stopwatch.route) {
+            StopwatchScreen()
+        }
+
+        composable(BottomNavItem.Profile.route) {
+            ProfileScreen()
+        }
+    }
+}
