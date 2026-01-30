@@ -7,24 +7,29 @@ import com.smartwake.alarm.data.AlarmDatabase
 import com.smartwake.alarm.data.AlarmRepository
 
 class AlarmViewModelFactory(
-    private val context: Context
+    context: Context
 ) : ViewModelProvider.Factory {
+
+    // Always hold application context only
+    private val appContext = context.applicationContext
 
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
 
         if (modelClass.isAssignableFrom(AlarmViewModel::class.java)) {
 
-            // 🔥 This initializes AlarmDatabase.appContext
-            val dao = AlarmDatabase
-                .getDatabase(context.applicationContext)
-                .alarmDao()
+            // Initialize database singleton
+            val database = AlarmDatabase.getDatabase(appContext)
 
-            val repository = AlarmRepository(dao)
+            val repository = AlarmRepository(
+                alarmDao = database.alarmDao()
+            )
 
             @Suppress("UNCHECKED_CAST")
             return AlarmViewModel(repository) as T
         }
 
-        throw IllegalArgumentException("Unknown ViewModel class")
+        throw IllegalArgumentException(
+            "Unknown ViewModel class: ${modelClass.name}"
+        )
     }
 }

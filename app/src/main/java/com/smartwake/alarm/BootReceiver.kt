@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import com.smartwake.alarm.alarm.AlarmScheduler
 import com.smartwake.alarm.data.AlarmDatabase
+import com.smartwake.alarm.AlarmChallages.MissionType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -22,7 +23,7 @@ class BootReceiver : BroadcastReceiver() {
 
                 Log.d("BootReceiver", "System event: ${intent.action}")
 
-                // 🔥 REQUIRED to avoid ANR
+                // 🔥 Avoid ANR
                 val pendingResult = goAsync()
 
                 CoroutineScope(Dispatchers.IO).launch {
@@ -44,7 +45,6 @@ class BootReceiver : BroadcastReceiver() {
             .getDatabase(appContext)
             .alarmDao()
 
-        // 🔥 Only enabled alarms
         val alarms = dao.getEnabledAlarms()
 
         alarms.forEach { alarm ->
@@ -58,15 +58,22 @@ class BootReceiver : BroadcastReceiver() {
 
             if (triggerTime > System.currentTimeMillis()) {
 
+                val mission = try {
+                    MissionType.valueOf(alarm.mission)
+                } catch (_: Exception) {
+                    MissionType.MATH // fallback safety
+                }
+
                 AlarmScheduler.schedule(
                     context = appContext,
                     triggerAtMillis = triggerTime,
-                    alarmId = alarm.id
+                    alarmId = alarm.id,
+                    mission = mission
                 )
 
                 Log.d(
                     "BootReceiver",
-                    "Rescheduled alarm id=${alarm.id} at $triggerTime"
+                    "Rescheduled alarm id=${alarm.id} mission=${mission.name}"
                 )
             }
         }

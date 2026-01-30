@@ -8,27 +8,30 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import com.smartwake.alarm.AlarmActivity
+import com.smartwake.alarm.AlarmChallages.MissionType
 import java.util.Calendar
 
 object AlarmScheduler {
 
+    private const val TAG = "AlarmScheduler"
     private const val ALARM_ACTION = "SMARTWAKE_ALARM_TRIGGER"
 
-    /* ============================================================
-       PUBLIC API
-       ============================================================ */
+    /* ============================================================ */
 
     fun schedule(
         context: Context,
         triggerAtMillis: Long,
-        alarmId: Int
+        alarmId: Int,
+        mission: MissionType
     ) {
+
         val alarmManager =
             context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
         val alarmIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = ALARM_ACTION
             putExtra("ALARM_ID", alarmId)
+            putExtra(AlarmService.EXTRA_MISSION, mission.name)
         }
 
         val alarmPendingIntent = PendingIntent.getBroadcast(
@@ -38,40 +41,53 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        try {
 
-            if (!alarmManager.canScheduleExactAlarms()) {
-                context.startActivity(
-                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+
+                if (!alarmManager.canScheduleExactAlarms()) {
+                    Log.e(TAG, "❌ Exact alarm permission missing")
+                    context.startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    return
+                }
+
+                val showIntent = PendingIntent.getActivity(
+                    context,
+                    alarmId,
+                    Intent(context, AlarmActivity::class.java).apply {
+                        putExtra(AlarmService.EXTRA_MISSION, mission.name)
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                return
+
+                alarmManager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
+                    alarmPendingIntent
+                )
+
+            } else {
+
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtMillis,
+                    alarmPendingIntent
+                )
             }
 
-            val showIntent = PendingIntent.getActivity(
-                context,
-                alarmId,
-                Intent(context, AlarmActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            Log.d(TAG, "✅ Scheduled id=$alarmId at $triggerAtMillis")
 
-            alarmManager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
-                alarmPendingIntent
-            )
-
-        } else {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                alarmPendingIntent
-            )
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Scheduling failed", e)
         }
-
-        Log.d("AlarmScheduler", "Alarm scheduled id=$alarmId at $triggerAtMillis")
     }
 
+    /* ============================================================ */
+
     fun cancel(context: Context, alarmId: Int) {
+
         val alarmManager =
             context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
@@ -88,11 +104,11 @@ object AlarmScheduler {
 
         alarmManager.cancel(pendingIntent)
         pendingIntent.cancel()
+
+        Log.d(TAG, "🛑 Cancelled alarm id=$alarmId")
     }
 
-    /* ============================================================
-       NEXT TRIGGER TIME
-       ============================================================ */
+    /* ============================================================ */
 
     fun calculateNextTriggerTime(
         hour: Int,
@@ -109,41 +125,39 @@ object AlarmScheduler {
             set(Calendar.MILLISECOND, 0)
         }
 
-        // 🔔 ONE-TIME ALARM
         if (repeatDays.isNullOrBlank()) {
+
             if (base.timeInMillis <= now.timeInMillis) {
                 base.add(Calendar.DAY_OF_YEAR, 1)
             }
+
             return base.timeInMillis
         }
 
-        // 🔁 REPEATING ALARM
         val repeatSet = repeatDays
             .split(",")
             .mapNotNull { it.toIntOrNull() }
             .toSet()
 
         for (i in 0..7) {
+
             val check = base.clone() as Calendar
             check.add(Calendar.DAY_OF_YEAR, i)
 
             val dayOfWeek = check.get(Calendar.DAY_OF_WEEK)
 
-            if (repeatSet.contains(dayOfWeek) &&
-                check.timeInMillis > now.timeInMillis
+            if (repeatSet.contains(dayOfWeek)
+                && check.timeInMillis > now.timeInMillis
             ) {
                 return check.timeInMillis
             }
         }
 
-        // Fallback safety
         base.add(Calendar.DAY_OF_YEAR, 1)
         return base.timeInMillis
     }
 
-    /* ============================================================
-       UI TEXT (Google Clock style)
-       ============================================================ */
+    /* ============================================================ */
 
     fun repeatDaysToText(repeatDays: String?): String {
 
@@ -156,8 +170,8 @@ object AlarmScheduler {
 
         return when (days) {
             listOf(1, 2, 3, 4, 5, 6, 7) -> "Every day"
-            listOf(2, 3, 4, 5, 6) -> "Mon, Tue, Wed, Thu, Fri"
-            listOf(1, 7) -> "Sun, Sat"
+            listOf(2, 3, 4, 5, 6) -> "Weekdays"
+            listOf(1, 7) -> "Weekend"
             else -> days.joinToString(", ") { dayToText(it) }
         }
     }

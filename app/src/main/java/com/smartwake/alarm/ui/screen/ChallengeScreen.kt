@@ -10,22 +10,27 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
-import com.smartwake.alarm.math.MathQuestionGenerator
+import com.smartwake.alarm.AlarmChallages.MathQuestionGenerator
 
 @Composable
 fun ChallengeScreen(
+    difficulty: Int = 1,
+    requiredCorrect: Int = 3,
     onSolved: () -> Unit
 ) {
-    var question by remember { mutableStateOf(MathQuestionGenerator.generate()) }
+
+    var question by remember {
+        mutableStateOf(MathQuestionGenerator.generate(difficulty))
+    }
+
     var input by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var correctCount by remember { mutableStateOf(0) }
 
     val focusManager = LocalFocusManager.current
 
     // 🚫 Disable back button (anti-cheat)
-    BackHandler(enabled = true) {
-        // Do nothing
-    }
+    BackHandler(enabled = true) {}
 
     Column(
         modifier = Modifier
@@ -33,6 +38,20 @@ fun ChallengeScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.Center
     ) {
+
+        Text(
+            text = "Solve to Stop Alarm",
+            style = MaterialTheme.typography.titleLarge
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        LinearProgressIndicator(
+            progress = correctCount / requiredCorrect.toFloat(),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
 
         Text(
             text = question.question,
@@ -44,9 +63,7 @@ fun ChallengeScreen(
         OutlinedTextField(
             value = input,
             onValueChange = {
-                if (it.length <= 4) {
-                    input = it
-                }
+                if (it.length <= 5) input = it
             },
             label = { Text("Your Answer") },
             keyboardOptions = KeyboardOptions(
@@ -60,18 +77,30 @@ fun ChallengeScreen(
         Button(
             modifier = Modifier.fillMaxWidth(),
             onClick = {
+
                 focusManager.clearFocus()
 
                 if (input.toIntOrNull() == question.answer) {
-                    onSolved()
+
+                    correctCount++
+                    input = ""
+                    error = false
+
+                    if (correctCount >= requiredCorrect) {
+                        onSolved()
+                        return@Button
+                    }
+
+                    question = MathQuestionGenerator.generate(difficulty)
+
                 } else {
                     error = true
                     input = ""
-                    question = MathQuestionGenerator.generate()
+                    question = MathQuestionGenerator.generate(difficulty)
                 }
             }
         ) {
-            Text("Stop Alarm")
+            Text("Submit")
         }
 
         if (error) {
@@ -81,17 +110,22 @@ fun ChallengeScreen(
                 color = MaterialTheme.colorScheme.error
             )
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "Solved: $correctCount / $requiredCorrect",
+            style = MaterialTheme.typography.bodyMedium
+        )
     }
 }
 
-/* -------------------- PREVIEW -------------------- */
+/* ---------------- PREVIEW ---------------- */
 
 @Preview(showBackground = true)
 @Composable
 fun ChallengeScreenPreview() {
     MaterialTheme {
-        ChallengeScreen(
-            onSolved = {}
-        )
+        ChallengeScreen(onSolved = {})
     }
 }

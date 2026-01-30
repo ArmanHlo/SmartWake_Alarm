@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
 import com.smartwake.alarm.ui.navigation.BottomBar
@@ -25,7 +26,7 @@ class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher =
         registerForActivityResult(
             ActivityResultContracts.RequestPermission()
-        ) { /* no-op */ }
+        ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,7 +36,13 @@ class MainActivity : ComponentActivity() {
         requestIgnoreBatteryOptimizationsIfNeeded()
 
         setContent {
-            SmartWakeAlarmTheme {
+
+            /* ---------- GLOBAL THEME STATE ---------- */
+
+            var darkTheme by remember { mutableStateOf(false) }
+
+            SmartWakeAlarmTheme(darkTheme = darkTheme) {
+
                 val navController = rememberNavController()
 
                 Scaffold(
@@ -43,18 +50,22 @@ class MainActivity : ComponentActivity() {
                         BottomBar(navController)
                     }
                 ) { padding ->
+
                     Box(modifier = Modifier.padding(padding)) {
-                        NavGraph(navController)
+
+                        NavGraph(
+                            navController = navController,
+                            darkTheme = darkTheme,
+                            onThemeChange = { darkTheme = it }
+                        )
                     }
                 }
             }
         }
-
     }
 
-    /**
-     * 🔔 Android 13+ Notification Permission
-     */
+    /* ---------- PERMISSIONS ---------- */
+
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notificationPermissionLauncher.launch(
@@ -63,9 +74,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * ⏰ Android 12+ Exact Alarm Permission
-     */
     private fun requestExactAlarmPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
 
@@ -76,9 +84,7 @@ class MainActivity : ComponentActivity() {
 
         if (!alarmManager.canScheduleExactAlarms()) {
             try {
-                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
                 startActivity(intent)
             } catch (_: Exception) { }
         }
@@ -86,9 +92,6 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putBoolean("exact_alarm_asked", true).apply()
     }
 
-    /**
-     * 🔋 Battery Optimization Ignore Request
-     */
     private fun requestIgnoreBatteryOptimizationsIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
 

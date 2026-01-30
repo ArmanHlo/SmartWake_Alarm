@@ -13,7 +13,7 @@ fun BottomBar(navController: NavHostController) {
         BottomNavItem.Alarm,
         BottomNavItem.Timer,
         BottomNavItem.Stopwatch,
-        BottomNavItem.Profile
+        BottomNavItem.Setting
     )
 
     NavigationBar(

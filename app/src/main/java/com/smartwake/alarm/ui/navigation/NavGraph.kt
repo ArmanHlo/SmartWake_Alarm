@@ -7,11 +7,14 @@ import androidx.navigation.compose.composable
 import com.smartwake.alarm.ui.screen.AlarmScreen
 import com.smartwake.alarm.ui.screen.TimerScreen
 import com.smartwake.alarm.ui.screen.StopwatchScreen
-import com.smartwake.alarm.ui.screen.ProfileScreen
-
+import com.smartwake.alarm.ui.screen.SettingScreen
 
 @Composable
-fun NavGraph(navController: NavHostController) {
+fun NavGraph(
+    navController: NavHostController,
+    darkTheme: Boolean,
+    onThemeChange: (Boolean) -> Unit
+) {
     NavHost(
         navController = navController,
         startDestination = BottomNavItem.Alarm.route
@@ -29,8 +32,11 @@ fun NavGraph(navController: NavHostController) {
             StopwatchScreen()
         }
 
-        composable(BottomNavItem.Profile.route) {
-            ProfileScreen()
+        composable(BottomNavItem.Setting.route) {
+            SettingScreen(
+                darkTheme = darkTheme,
+                onThemeChange = onThemeChange
+            )
         }
     }
 }

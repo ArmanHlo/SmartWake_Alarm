@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [AlarmEntity::class],
-    version = 1,
+    version = 2, // ✅ MUST increase when schema changes
     exportSchema = false
 )
 abstract class AlarmDatabase : RoomDatabase() {
@@ -19,21 +19,27 @@ abstract class AlarmDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AlarmDatabase? = null
 
-        // ✅ SAFE global app context
+        // app-wide safe context
         lateinit var appContext: Context
             private set
 
         fun getDatabase(context: Context): AlarmDatabase {
 
-            // 🔥 ALWAYS initialize appContext here
             appContext = context.applicationContext
 
             return INSTANCE ?: synchronized(this) {
-                Room.databaseBuilder(
+
+                val instance = Room.databaseBuilder(
                     appContext,
                     AlarmDatabase::class.java,
-                    "alarm_database"
-                ).build().also { INSTANCE = it }
+                    "alarm_db"
+                )
+                    // 🔥 wipes old schema automatically
+                    .fallbackToDestructiveMigration()
+                    .build()
+
+                INSTANCE = instance
+                instance
             }
         }
     }

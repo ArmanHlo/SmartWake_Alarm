@@ -1,6 +1,6 @@
 package com.smartwake.alarm.ui.screen
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,12 +22,11 @@ import com.smartwake.alarm.alarm.AlarmScheduler
 import com.smartwake.alarm.data.AlarmEntity
 import com.smartwake.alarm.viewmodel.AlarmViewModel
 import com.smartwake.alarm.viewmodel.AlarmViewModelFactory
+import com.smartwake.alarm.AlarmChallages.MissionType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmScreen() {
-
-    /* ---------- VIEWMODEL ---------- */
 
     val context = LocalContext.current.applicationContext
 
@@ -37,14 +36,13 @@ fun AlarmScreen() {
 
     val alarms by viewModel.alarms.collectAsStateWithLifecycle()
 
-    /* ---------- UI STATE ---------- */
-
     var showAddAlarm by rememberSaveable { mutableStateOf(false) }
     var editAlarm by rememberSaveable { mutableStateOf<AlarmEntity?>(null) }
 
-    /* ---------- ADD / EDIT SHEET ---------- */
+    /* ================= BOTTOM SHEET ================= */
 
     if (showAddAlarm || editAlarm != null) {
+
         ModalBottomSheet(
             onDismissRequest = {
                 showAddAlarm = false
@@ -52,30 +50,36 @@ fun AlarmScreen() {
             },
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         ) {
+
             AddAlarmScreen(
                 alarm = editAlarm,
                 onCancel = {
                     showAddAlarm = false
                     editAlarm = null
                 },
-                onSave = { hour, minute, repeatDays, label, snooze ->
+                onSave = { hour, minute, repeatDays, label, snooze, mission ->
 
                     if (editAlarm == null) {
+
                         viewModel.addAlarm(
                             hour = hour,
                             minute = minute,
                             repeatDays = repeatDays,
                             label = label,
-                            snooze = snooze
+                            snooze = snooze,
+                            mission = mission
                         )
+
                     } else {
+
                         viewModel.updateAlarm(
                             editAlarm!!.copy(
                                 hour = hour,
                                 minute = minute,
                                 repeatDays = repeatDays,
                                 label = label,
-                                snooze = snooze
+                                snooze = snooze,
+                                mission = mission.name
                             )
                         )
                     }
@@ -87,7 +91,7 @@ fun AlarmScreen() {
         }
     }
 
-    /* ---------- MAIN UI ---------- */
+    /* ================= MAIN UI ================= */
 
     Scaffold(
         floatingActionButton = {
@@ -111,24 +115,21 @@ fun AlarmScreen() {
             )
 
             if (alarms.isEmpty()) {
-                Text(
-                    text = "No alarms",
-                    style = MaterialTheme.typography.bodyLarge
-                )
+
+                EmptyAlarmState()
+
             } else {
+
                 LazyColumn {
-                    items(
-                        items = alarms,
-                        key = { it.id } // 🔥 IMPORTANT
-                    ) { alarm ->
+                    items(alarms, key = { it.id }) { alarm ->
+
                         AlarmCard(
                             alarm = alarm,
                             onToggle = { enabled ->
                                 viewModel.toggle(alarm, enabled)
                             },
-                            onClick = {
-                                editAlarm = alarm
-                            }
+                            onEdit = { editAlarm = alarm },
+                            onDelete = { viewModel.deleteAlarm(alarm) }
                         )
                     }
                 }
@@ -137,49 +138,110 @@ fun AlarmScreen() {
     }
 }
 
-/* ---------------- ALARM CARD ---------------- */
+/* ============================================================
+   EMPTY STATE
+   ============================================================ */
+
+@Composable
+private fun EmptyAlarmState() {
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "No alarms yet",
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
+}
+
+/* ============================================================
+   ALARM CARD
+   ============================================================ */
 
 @Composable
 private fun AlarmCard(
     alarm: AlarmEntity,
     onToggle: (Boolean) -> Unit,
-    onClick: () -> Unit
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        tonalElevation = 3.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .clickable { onClick() }
-    ) {
-        Row(
+
+    var showMenu by remember { mutableStateOf(false) }
+
+    Box {
+
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            tonalElevation = 3.dp,
             modifier = Modifier
-                .padding(20.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+                .combinedClickable(
+                    onClick = onEdit,
+                    onLongClick = { showMenu = true }
+                )
         ) {
 
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier
+                    .padding(20.dp)
+                    .fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
 
-                // ⏰ TIME
-                Text(
-                    text = "%02d:%02d".format(alarm.hour, alarm.minute),
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.Light
-                )
+                Column(modifier = Modifier.weight(1f)) {
 
-                // 🔁 REPEAT DAYS (Sun, Mon instead of numbers)
-                Text(
-                    text = AlarmScheduler.repeatDaysToText(alarm.repeatDays),
-                    style = MaterialTheme.typography.bodyMedium
+                    Text(
+                        text = "%02d:%02d".format(alarm.hour, alarm.minute),
+                        fontSize = 48.sp,
+                        fontWeight = FontWeight.Light
+                    )
+
+                    Text(
+                        text = AlarmScheduler.repeatDaysToText(alarm.repeatDays),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Text(
+                        text = "Mission: ${formatMission(alarm.mission)}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                Switch(
+                    checked = alarm.enabled,
+                    onCheckedChange = onToggle
                 )
             }
+        }
 
-            Switch(
-                checked = alarm.enabled,
-                onCheckedChange = onToggle
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text("Remove Alarm") },
+                onClick = {
+                    showMenu = false
+                    onDelete()
+                }
             )
         }
     }
 }
+
+/* ============================================================
+   FORMAT ENUM LABEL
+   ============================================================ */
+
+private fun formatMission(value: String): String =
+    runCatching { MissionType.valueOf(value) }
+        .getOrDefault(MissionType.MATH)
+        .name
+        .replace("_", " ")
+        .lowercase()
+        .replaceFirstChar { it.uppercase() }

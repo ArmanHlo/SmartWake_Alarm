@@ -3,11 +3,11 @@ package com.smartwake.alarm.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -15,44 +15,49 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartwake.alarm.data.AlarmEntity
+import com.smartwake.alarm.AlarmChallages.MissionType
+import java.time.LocalTime
+import kotlinx.coroutines.launch
+
+/* ============================================================
+   MAIN SCREEN
+   ============================================================ */
 
 @Composable
 fun AddAlarmScreen(
     alarm: AlarmEntity? = null,
     onCancel: () -> Unit,
-    onSave: (
-        hour: Int,
-        minute: Int,
-        repeatDays: String,
-        label: String,
-        snooze: Boolean
-    ) -> Unit
+    onSave: (Int, Int, String, String, Boolean, MissionType) -> Unit
 ) {
 
-    /* ---------- STATE ---------- */
+    val now = LocalTime.now()
 
-    val initialHour24 = alarm?.hour ?: 6
+    val initialHour24 = alarm?.hour ?: now.hour
+    val initialMinute = alarm?.minute ?: now.minute
 
-    var hour by remember {
+    var hour by remember(alarm?.id) {
         mutableStateOf(
-            when {
-                initialHour24 == 0 -> 12
-                initialHour24 > 12 -> initialHour24 - 12
-                else -> initialHour24
-            }
+            if (initialHour24 == 0) 12
+            else if (initialHour24 > 12) initialHour24 - 12
+            else initialHour24
         )
     }
 
-    var minute by remember { mutableStateOf(alarm?.minute ?: 30) }
+    var minute by remember(alarm?.id) { mutableStateOf(initialMinute) }
+    var isAm by remember(alarm?.id) { mutableStateOf(initialHour24 < 12) }
 
-    var isAm by remember {
-        mutableStateOf(initialHour24 < 12)
+    var label by remember(alarm?.id) { mutableStateOf(alarm?.label ?: "Alarm") }
+    var snoozeEnabled by remember(alarm?.id) { mutableStateOf(alarm?.snooze ?: true) }
+    var snoozeMinutes by remember(alarm?.id) { mutableStateOf(5) }
+
+    var mission by remember(alarm?.id) {
+        mutableStateOf(
+            alarm?.mission?.let { MissionType.valueOf(it) }
+                ?: MissionType.NONE
+        )
     }
 
-    var label by remember { mutableStateOf(alarm?.label ?: "Alarm") }
-    var snooze by remember { mutableStateOf(alarm?.snooze ?: true) }
-
-    val selectedDays = remember {
+    val selectedDays = remember(alarm?.id) {
         mutableStateListOf<Int>().apply {
             alarm?.repeatDays
                 ?.split(",")
@@ -61,37 +66,34 @@ fun AddAlarmScreen(
         }
     }
 
-    /* ---------- UI ---------- */
-
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF121212))
+            .padding(horizontal = 16.dp)
     ) {
 
         /* ---------- TOP BAR ---------- */
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
 
-            TextButton(onClick = onCancel) {
-                Text("Cancel", color = Color(0xFFFFA000))
-            }
+                TextButton(onClick = onCancel) {
+                    Text("Cancel", color = Color(0xFFFFA000))
+                }
 
-            Text(
-                text = if (alarm == null) "Add Alarm" else "Edit Alarm",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+                Text(
+                    if (alarm == null) "Add Alarm" else "Edit Alarm",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
-            TextButton(
-                onClick = {
+                TextButton(onClick = {
 
                     val finalHour24 = when {
                         isAm && hour == 12 -> 0
@@ -104,195 +106,276 @@ fun AddAlarmScreen(
                         finalHour24,
                         minute,
                         selectedDays.sorted().joinToString(","),
-                        label.trim(),
-                        snooze
+                        label,
+                        snoozeEnabled,
+                        mission
                     )
+
+                }) {
+                    Text("Save", color = Color(0xFFFFA000))
                 }
-            ) {
-                Text("Save", color = Color(0xFFFFA000))
             }
         }
 
         /* ---------- TIME PICKER ---------- */
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 32.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            TimeWheel(
-                range = 1..12,
-                value = hour,
-                onValueChange = { hour = it }
-            )
-
-            Spacer(modifier = Modifier.width(24.dp))
-
-            TimeWheel(
-                range = 0..59,
-                value = minute,
-                format = "%02d",
-                onValueChange = { minute = it }
-            )
-
-            Spacer(modifier = Modifier.width(24.dp))
-
-            AmPmWheel(
-                isAm = isAm,
-                onChange = { isAm = it }
-            )
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LoopWheel(1..12, hour) { hour = it }
+                Spacer(Modifier.width(12.dp))
+                LoopWheel(0..59, minute, "%02d") { minute = it }
+                Spacer(Modifier.width(12.dp))
+                AmPmWheel(isAm) { isAm = it }
+            }
         }
 
-        /* ---------- OPTIONS ---------- */
+        item { RepeatDaysRow(selectedDays) }
+        item { LabelRow(label) { label = it } }
+        item { SnoozeRow(snoozeEnabled, snoozeMinutes) { e, m -> snoozeEnabled = e; snoozeMinutes = m } }
+        item { MissionRow(mission) { mission = it } }
 
-        LazyColumn(
-            modifier = Modifier.padding(horizontal = 16.dp)
-        ) {
-            item { RepeatDaysRow(selectedDays) }
-            item { LabelRow(label, onChange = { label = it }) }
-            item { SnoozeRow(snooze, onToggle = { snooze = it }) }
-        }
+        item { Spacer(Modifier.height(40.dp)) }
     }
 }
 
-/* ---------------- TIME WHEEL ---------------- */
+/* ============================================================
+   LOOP WHEEL
+   ============================================================ */
 
 @Composable
-private fun TimeWheel(
-    range: IntRange,
-    value: Int,
-    format: String = "%d",
-    onValueChange: (Int) -> Unit
-) {
+fun LoopWheel(range: IntRange, value: Int, format: String = "%d", onChange: (Int) -> Unit) {
+
+    val items = range.toList()
+    val infinite = 10000
+    val startIndex = infinite / 2 - (infinite / 2 % items.size) + items.indexOf(value)
+
+    val state = rememberLazyListState(startIndex)
+    val scope = rememberCoroutineScope()
+
     LazyColumn(
-        modifier = Modifier.height(180.dp),
+        state = state,
+        modifier = Modifier.height(150.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        items(range.toList()) { item ->
+        items(infinite) { i ->
+            val item = items[i % items.size]
+
             Text(
-                text = String.format(format, item),
-                fontSize = if (item == value) 36.sp else 20.sp,
+                String.format(format, item),
+                fontSize = if (item == value) 34.sp else 18.sp,
                 fontWeight = if (item == value) FontWeight.Bold else FontWeight.Normal,
                 color = if (item == value) Color.White else Color.Gray,
-                modifier = Modifier
-                    .padding(vertical = 6.dp)
-                    .clickable { onValueChange(item) }
+                modifier = Modifier.padding(6.dp).clickable {
+                    onChange(item)
+                    scope.launch { state.animateScrollToItem(i) }
+                }
             )
         }
     }
 }
 
-/* ---------------- AM / PM ---------------- */
+/* ============================================================
+   AM PM
+   ============================================================ */
 
 @Composable
-private fun AmPmWheel(
-    isAm: Boolean,
-    onChange: (Boolean) -> Unit
-) {
+fun AmPmWheel(isAm: Boolean, onChange: (Boolean) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
 
-        Text(
-            text = "AM",
-            fontSize = if (isAm) 28.sp else 20.sp,
-            fontWeight = if (isAm) FontWeight.Bold else FontWeight.Normal,
+        Text("AM",
+            fontSize = if (isAm) 26.sp else 18.sp,
             color = if (isAm) Color.White else Color.Gray,
-            modifier = Modifier
-                .padding(8.dp)
-                .clickable { onChange(true) }
-        )
+            modifier = Modifier.padding(6.dp).clickable { onChange(true) })
 
-        Text(
-            text = "PM",
-            fontSize = if (!isAm) 28.sp else 20.sp,
-            fontWeight = if (!isAm) FontWeight.Bold else FontWeight.Normal,
+        Text("PM",
+            fontSize = if (!isAm) 26.sp else 18.sp,
             color = if (!isAm) Color.White else Color.Gray,
-            modifier = Modifier
-                .padding(8.dp)
-                .clickable { onChange(false) }
-        )
+            modifier = Modifier.padding(6.dp).clickable { onChange(false) })
     }
 }
 
-/* ---------------- REPEAT DAYS ---------------- */
+/* ============================================================
+   REPEAT DAYS
+   ============================================================ */
 
 @Composable
-private fun RepeatDaysRow(selectedDays: MutableList<Int>) {
-    val days = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+fun RepeatDaysRow(selected: SnapshotStateList<Int>) {
 
-    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+    val days = listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat")
+
+    Column(Modifier.padding(vertical = 8.dp)) {
+
         Text("Repeat", color = Color.White)
 
-        Row(
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            days.forEachIndexed { index, day ->
-                val dayIndex = index + 1
-                val selected = selectedDays.contains(dayIndex)
+        Spacer(Modifier.height(8.dp))
 
-                Text(
-                    text = day,
-                    color = if (selected) Color.Black else Color.White,
-                    modifier = Modifier
-                        .background(
-                            if (selected) Color(0xFFFFA000)
-                            else Color(0xFF1E1E1E),
-                            RoundedCornerShape(12.dp)
-                        )
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .clickable {
-                            if (selected) selectedDays.remove(dayIndex)
-                            else selectedDays.add(dayIndex)
-                        }
-                )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+            itemsIndexed(days) { index, day ->
+
+                val calendarDay = index + 1
+                val isSelected = selected.contains(calendarDay)
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) Color(0xFFFFA000) else Color(0xFF1E1E1E),
+                    modifier = Modifier.clickable {
+                        if (isSelected) selected.remove(calendarDay)
+                        else selected.add(calendarDay)
+                    }
+                ) {
+                    Text(
+                        day,
+                        color = if (isSelected) Color.Black else Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
             }
         }
     }
 }
 
-/* ---------------- LABEL ---------------- */
+/* ============================================================
+   LABEL
+   ============================================================ */
 
 @Composable
-private fun LabelRow(
-    label: String,
-    onChange: (String) -> Unit
-) {
-    Column(modifier = Modifier.padding(vertical = 6.dp)) {
+fun LabelRow(label: String, onChange: (String) -> Unit) {
+    Column(Modifier.padding(vertical = 8.dp)) {
         Text("Label", color = Color.White)
-
-        OutlinedTextField(
-            value = label,
-            onValueChange = onChange,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        OutlinedTextField(label, onChange, modifier = Modifier.fillMaxWidth())
     }
 }
 
-/* ---------------- SNOOZE ---------------- */
+/* ============================================================
+   SNOOZE
+   ============================================================ */
 
 @Composable
-private fun SnoozeRow(
-    snooze: Boolean,
-    onToggle: (Boolean) -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF1E1E1E),
-        modifier = Modifier.padding(vertical = 6.dp)
+fun SnoozeRow(enabled: Boolean, minutes: Int, onChange: (Boolean, Int) -> Unit) {
+
+    val options = listOf(5, 10, 15, 20, 30)
+
+    Column(Modifier.padding(vertical = 8.dp)) {
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Snooze", color = Color.White, modifier = Modifier.weight(1f))
+            Switch(checked = enabled, onCheckedChange = { onChange(it, minutes) })
+        }
+
+        if (enabled) {
+
+            Spacer(Modifier.height(8.dp))
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                items(options) { option ->
+
+                    val selected = option == minutes
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (selected) Color(0xFFFFA000) else Color(0xFF1E1E1E),
+                        modifier = Modifier.clickable { onChange(true, option) }
+                    ) {
+                        Text(
+                            "$option min",
+                            color = if (selected) Color.Black else Color.White,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* ============================================================
+   MISSION WITH PREVIEW
+   ============================================================ */
+
+@Composable
+fun MissionRow(selected: MissionType, onChange: (MissionType) -> Unit) {
+
+    val options = MissionType.values().toList()
+    var expanded by remember { mutableStateOf(false) }
+
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+
+        Column(Modifier.weight(1f)) {
+
+            Text("Mission", color = Color.White)
+
+            Box {
+                Text(
+                    selected.name,
+                    color = Color.White,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF1E1E1E), RoundedCornerShape(8.dp))
+                        .padding(12.dp)
+                        .clickable { expanded = true }
+                )
+
+                DropdownMenu(expanded, { expanded = false }) {
+                    options.forEach {
+                        DropdownMenuItem(
+                            text = { Text(it.name) },
+                            onClick = {
+                                onChange(it)
+                                expanded = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.weight(1f).height(110.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFF1E1E1E)
         ) {
-            Text("Snooze", color = Color.White)
-            Switch(checked = snooze, onCheckedChange = onToggle)
+            MissionPreview(selected)
+        }
+    }
+}
+
+/* ============================================================
+   MISSION PREVIEW
+   ============================================================ */
+
+@Composable
+fun MissionPreview(type: MissionType) {
+
+    Box(
+        Modifier.fillMaxSize().padding(12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+
+        when (type) {
+
+            MissionType.MATH ->
+                Text("3 + 7 = ?", color = Color.White, fontSize = 20.sp)
+
+            MissionType.MEMORY ->
+                Text("4 9 2 7", color = Color.White, fontSize = 20.sp)
+
+            MissionType.PATTERN ->
+                Text("🔴 🔵 🟢", fontSize = 20.sp)
+
+            MissionType.REACTION ->
+                Text("⚡ TAP FAST!", fontSize = 20.sp)
+
+            MissionType.NONE ->
+                Text("No challenge", color = Color.Gray)
         }
     }
 }

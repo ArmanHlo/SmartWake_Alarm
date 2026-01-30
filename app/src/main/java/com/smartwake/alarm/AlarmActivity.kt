@@ -9,7 +9,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import com.smartwake.alarm.alarm.AlarmService
-import com.smartwake.alarm.ui.screen.ChallengeScreen
+import com.smartwake.alarm.AlarmChallages.MissionType
+import com.smartwake.alarm.ui.screen.MissionRunnerScreen
 
 class AlarmActivity : ComponentActivity() {
 
@@ -41,10 +42,20 @@ class AlarmActivity : ComponentActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    // ❌ Do nothing – alarm must not be dismissed
+                    // ❌ Alarm cannot be dismissed
                 }
             }
         )
+
+        /* ------------------------------------------------------------
+           🎯 READ MISSION
+           ------------------------------------------------------------ */
+
+        val missionName =
+            intent.getStringExtra(AlarmService.EXTRA_MISSION)
+                ?: MissionType.MATH.name
+
+        val mission = MissionType.valueOf(missionName)
 
         /* ------------------------------------------------------------
            🎯 UI
@@ -52,10 +63,9 @@ class AlarmActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                ChallengeScreen(
-                    onSolved = {
-                        stopAlarmAndClose()
-                    }
+                MissionRunnerScreen(
+                    mission = mission,
+                    onSolved = { stopAlarmAndClose() }
                 )
             }
         }
@@ -66,20 +76,15 @@ class AlarmActivity : ComponentActivity() {
        ------------------------------------------------------------ */
 
     private fun stopAlarmAndClose() {
-        stopService(Intent(this, AlarmService::class.java))
 
-        // Remove alarm activity from recents completely
+        val stopIntent = Intent(this, AlarmService::class.java).apply {
+            action = AlarmService.ACTION_STOP
+        }
+
+        startService(stopIntent)
+
         finishAndRemoveTask()
     }
-
-    /* ------------------------------------------------------------
-       ❗ IMPORTANT
-       Do NOT stop AlarmService in onDestroy().
-       Alarm must continue if:
-       - Activity is killed
-       - User switches apps
-       - Screen rotates
-       ------------------------------------------------------------ */
 
     override fun onDestroy() {
         super.onDestroy()

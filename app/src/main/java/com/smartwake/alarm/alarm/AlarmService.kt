@@ -6,9 +6,11 @@ import android.media.*
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.smartwake.alarm.AlarmActivity
 import com.smartwake.alarm.R
+import com.smartwake.alarm.AlarmChallages.MissionType
 
 class AlarmService : Service() {
 
@@ -16,78 +18,84 @@ class AlarmService : Service() {
         const val CHANNEL_ID = "alarm-channel"
         private const val NOTIFICATION_ID = 1001
         const val ACTION_STOP = "STOP_ALARM"
+        const val EXTRA_MISSION = "extra_mission"
+        private const val TAG = "AlarmService"
     }
 
-    private var ringtone: Ringtone? = null
+    private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private lateinit var audioManager: AudioManager
+    private var previousVolume = 0
 
     override fun onCreate() {
         super.onCreate()
+
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         createChannel()
         acquireWakeLock()
         forceMaxVolume()
+
+        Log.d(TAG, "Service created")
     }
 
-    override fun onStartCommand(
-        intent: Intent?,
-        flags: Int,
-        startId: Int
-    ): Int {
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
 
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
         }
 
-        // 🔥 MUST start immediately
-        startForeground(NOTIFICATION_ID, buildNotification())
+        val missionName =
+            intent?.getStringExtra(EXTRA_MISSION) ?: MissionType.NONE.name
 
+        val mission = MissionType.valueOf(missionName)
+
+        startForeground(NOTIFICATION_ID, buildNotification(mission))
         startAlarm()
 
-        return START_NOT_STICKY
+        Log.d(TAG, "Alarm started with mission=$missionName")
+
+        return START_STICKY
     }
 
     /* ================= ALARM SOUND ================= */
 
     private fun startAlarm() {
-        if (ringtone?.isPlaying == true) return
 
-        val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        if (mediaPlayer?.isPlaying == true) return
 
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
+        try {
 
-        requestAudioFocus(attributes)
+            val alarmUri =
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
-        ringtone = RingtoneManager.getRingtone(this, alarmUri)?.apply {
-            audioAttributes = attributes
-            play()
-        }
-    }
+            mediaPlayer = MediaPlayer().apply {
 
-    private fun requestAudioFocus(attributes: AudioAttributes) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                .setAudioAttributes(attributes)
-                .setAcceptsDelayedFocusGain(false)
-                .setOnAudioFocusChangeListener { }
-                .build()
+                setDataSource(this@AlarmService, alarmUri)
 
-            audioManager.requestAudioFocus(focusRequest)
-        } else {
-            audioManager.requestAudioFocus(
-                null,
-                AudioManager.STREAM_ALARM,
-                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
-            )
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+
+                isLooping = true
+                prepare()
+                start()
+            }
+
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to play alarm", e)
         }
     }
 
     private fun forceMaxVolume() {
+
+        previousVolume =
+            audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+
         audioManager.setStreamVolume(
             AudioManager.STREAM_ALARM,
             audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM),
@@ -95,11 +103,20 @@ class AlarmService : Service() {
         )
     }
 
+    private fun restoreVolume() {
+        audioManager.setStreamVolume(
+            AudioManager.STREAM_ALARM,
+            previousVolume,
+            0
+        )
+    }
+
     /* ================= NOTIFICATION ================= */
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(mission: MissionType): Notification {
 
         val alarmUiIntent = Intent(this, AlarmActivity::class.java).apply {
+            putExtra(EXTRA_MISSION, mission.name)
             flags =
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -116,25 +133,27 @@ class AlarmService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("SmartWake Alarm")
-            .setContentText("Solve the challenge to stop alarm")
+            .setContentText("Complete mission to stop alarm")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
-            .setFullScreenIntent(fullScreenIntent, true) // 🚨 KEY
+            .setFullScreenIntent(fullScreenIntent, true)
             .build()
     }
 
     /* ================= WAKE LOCK ================= */
 
     private fun acquireWakeLock() {
+
         val pm = getSystemService(POWER_SERVICE) as PowerManager
+
         wakeLock = pm.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
             "SmartWake:AlarmServiceLock"
         ).apply {
             setReferenceCounted(false)
-            acquire(10 * 60 * 1000L) // 10 min safety
+            acquire(10 * 60 * 1000L)
         }
     }
 
@@ -148,9 +167,16 @@ class AlarmService : Service() {
     /* ================= LIFECYCLE ================= */
 
     override fun onDestroy() {
-        ringtone?.stop()
-        ringtone = null
+
+        mediaPlayer?.stop()
+        mediaPlayer?.release()
+        mediaPlayer = null
+
+        restoreVolume()
         releaseWakeLock()
+
+        Log.d(TAG, "Service destroyed")
+
         super.onDestroy()
     }
 
@@ -159,7 +185,9 @@ class AlarmService : Service() {
     /* ================= CHANNEL ================= */
 
     private fun createChannel() {
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Alarm",
@@ -167,7 +195,7 @@ class AlarmService : Service() {
             ).apply {
                 description = "Alarm notifications"
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                setSound(null, null) // sound handled manually
+                setSound(null, null)
             }
 
             getSystemService(NotificationManager::class.java)
