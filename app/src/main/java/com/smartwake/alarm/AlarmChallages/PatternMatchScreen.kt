@@ -14,7 +14,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-/* ---------------- PATTERN MATCH ---------------- */
+/* ============================================================
+   PATTERN MATCH (SIMON GAME STYLE)
+   ============================================================ */
 
 @Composable
 fun PatternMatchScreen(
@@ -25,47 +27,53 @@ fun PatternMatchScreen(
     val colors = listOf(Color.Red, Color.Green, Color.Blue, Color.Yellow)
 
     var pattern by remember { mutableStateOf(generatePattern(difficulty)) }
-    var userInput by remember { mutableStateOf(emptyList<Int>()) }
+    var userIndex by remember { mutableStateOf(0) }
+
     var highlightIndex by remember { mutableStateOf(-1) }
-    var showPattern by remember { mutableStateOf(true) }
+    var playingPattern by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
 
-    /* ---------- FLASH PATTERN ---------- */
+    // trigger restart safely
+    var restartKey by remember { mutableStateOf(0) }
 
-    LaunchedEffect(pattern) {
+    /* ---------- PLAY PATTERN ---------- */
 
-        showPattern = true
-        userInput = emptyList()
+    LaunchedEffect(pattern, restartKey) {
+
+        playingPattern = true
         error = false
+        userIndex = 0
 
-        delay(400)
+        delay(500)
 
-        pattern.forEach { value ->
+        for (value in pattern) {
             highlightIndex = value
             delay(500)
             highlightIndex = -1
             delay(200)
         }
 
-        showPattern = false
+        playingPattern = false
     }
 
     /* ---------- USER TAP ---------- */
 
     fun handleTap(index: Int) {
 
-        if (showPattern) return
+        if (playingPattern) return
 
-        val newInput = userInput + index
-        userInput = newInput
-
-        if (pattern.take(newInput.size) != newInput) {
+        if (pattern[userIndex] != index) {
             error = true
+
+            // safe delayed restart
+            restartKey++
             pattern = generatePattern(difficulty)
             return
         }
 
-        if (newInput.size == pattern.size) {
+        userIndex++
+
+        if (userIndex == pattern.size) {
             onSuccess()
         }
     }
@@ -80,7 +88,10 @@ fun PatternMatchScreen(
         verticalArrangement = Arrangement.Center
     ) {
 
-        Text("Pattern Match", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Pattern Match",
+            style = MaterialTheme.typography.titleLarge
+        )
 
         Spacer(Modifier.height(24.dp))
 
@@ -108,29 +119,31 @@ fun PatternMatchScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        if (showPattern) {
-            Text("Watch the pattern...")
-        }
-
-        if (error) {
-            Text(
-                "Wrong! Try again",
+        when {
+            playingPattern -> Text("Watch the pattern...")
+            error -> Text(
+                "Wrong! Restarting...",
                 color = MaterialTheme.colorScheme.error
             )
+            else -> Text("Repeat the pattern")
         }
     }
 }
 
-/* ---------------- PREVIEW ---------------- */
+/* ============================================================
+   GENERATOR
+   ============================================================ */
+
+fun generatePattern(length: Int): List<Int> {
+    return List(length) { Random.nextInt(0, 4) }
+}
+
+/* ============================================================
+   PREVIEW
+   ============================================================ */
 
 @Preview(showBackground = true)
 @Composable
 fun PatternMatchPreview() {
     PatternMatchScreen(onSuccess = {})
-}
-
-/* ---------------- GENERATOR ---------------- */
-
-fun generatePattern(length: Int): List<Int> {
-    return List(length) { Random.nextInt(0, 4) }
 }
