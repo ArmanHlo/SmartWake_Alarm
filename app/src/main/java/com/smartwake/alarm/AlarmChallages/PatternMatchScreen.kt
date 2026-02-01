@@ -21,6 +21,7 @@ import kotlin.random.Random
 @Composable
 fun PatternMatchScreen(
     onSuccess: () -> Unit,
+    onFailure: () -> Unit,
     difficulty: Int = 4
 ) {
 
@@ -65,7 +66,10 @@ fun PatternMatchScreen(
         if (pattern[userIndex] != index) {
             error = true
 
-            // safe delayed restart
+            // ❌ user failed → resume alarm
+            onFailure()
+
+            // reset pattern
             restartKey++
             pattern = generatePattern(difficulty)
             return
@@ -74,6 +78,7 @@ fun PatternMatchScreen(
         userIndex++
 
         if (userIndex == pattern.size) {
+            // ✅ solved successfully
             onSuccess()
         }
     }
@@ -89,7 +94,7 @@ fun PatternMatchScreen(
     ) {
 
         Text(
-            "Pattern Match",
+            text = "Pattern Match",
             style = MaterialTheme.typography.titleLarge
         )
 
@@ -122,10 +127,21 @@ fun PatternMatchScreen(
         when {
             playingPattern -> Text("Watch the pattern...")
             error -> Text(
-                "Wrong! Restarting...",
+                "Wrong! Alarm resumed.",
                 color = MaterialTheme.colorScheme.error
             )
             else -> Text("Repeat the pattern")
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        TextButton(
+            onClick = {
+                // user gives up manually
+                onFailure()
+            }
+        ) {
+            Text("Give up")
         }
     }
 }
@@ -145,5 +161,8 @@ fun generatePattern(length: Int): List<Int> {
 @Preview(showBackground = true)
 @Composable
 fun PatternMatchPreview() {
-    PatternMatchScreen(onSuccess = {})
+    PatternMatchScreen(
+        onSuccess = {},
+        onFailure = {}
+    )
 }

@@ -24,8 +24,9 @@ fun NavGraph(
             AlarmScreen()
         }
 
-        composable(BottomNavItem.Timer.route) {
-            TimerScreen()
+        // ✅ FIXED TIMER ROUTE
+        composable(BottomNavItem.Timer.route) { backStackEntry ->
+            TimerScreen(backStackEntry = backStackEntry)
         }
 
         composable(BottomNavItem.Stopwatch.route) {

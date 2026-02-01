@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import com.smartwake.alarm.alarm.AlarmService
 import com.smartwake.alarm.AlarmChallages.MissionType
+import com.smartwake.alarm.ui.screen.DismissSnoozeScreen
 import com.smartwake.alarm.ui.screen.MissionRunnerScreen
 
 class AlarmActivity : ComponentActivity() {
@@ -35,14 +36,14 @@ class AlarmActivity : ComponentActivity() {
         )
 
         /* ------------------------------------------------------------
-           🚫 DISABLE BACK BUTTON & BACK GESTURE (ANTI-CHEAT)
+           🚫 DISABLE BACK BUTTON (ANTI-CHEAT)
            ------------------------------------------------------------ */
 
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    // ❌ Alarm cannot be dismissed
+                    // ❌ Alarm cannot be dismissed using back button
                 }
             }
         )
@@ -53,41 +54,86 @@ class AlarmActivity : ComponentActivity() {
 
         val missionName =
             intent.getStringExtra(AlarmService.EXTRA_MISSION)
-                ?: MissionType.MATH.name
+                ?: MissionType.NONE.name
 
         val mission = MissionType.valueOf(missionName)
 
         /* ------------------------------------------------------------
-           🎯 UI
+           🎨 UI
            ------------------------------------------------------------ */
 
         setContent {
             MaterialTheme {
-                MissionRunnerScreen(
-                    mission = mission,
-                    onSolved = { stopAlarmAndClose() }
-                )
+
+                if (mission == MissionType.NONE) {
+
+                    // 🔔 No challenge → alarm keeps ringing
+                    DismissSnoozeScreen(
+                        onDismiss = { stopAlarmAndClose() },
+                        onSnooze = {
+                            // (you can add real snooze later)
+                            stopAlarmAndClose()
+                        }
+                    )
+
+                } else {
+
+                    // 🔕 Challenge selected → pause alarm while solving
+                    MissionRunnerScreen(
+                        mission = mission,
+
+                        onStart = {
+                            pauseAlarm()
+                        },
+
+                        onSolved = {
+                            stopAlarmAndClose()
+                        },
+
+                        onFailed = {
+                            resumeAlarm()
+                        }
+                    )
+                }
             }
         }
     }
 
     /* ------------------------------------------------------------
-       ✅ THE ONLY PLACE WHERE ALARM IS STOPPED
+       🔕 PAUSE ALARM (WHEN CHALLENGE STARTS)
+       ------------------------------------------------------------ */
+
+    private fun pauseAlarm() {
+        val intent = Intent(this, AlarmService::class.java).apply {
+            action = AlarmService.ACTION_PAUSE
+        }
+        startService(intent)
+    }
+
+    /* ------------------------------------------------------------
+       🔔 RESUME ALARM (IF CHALLENGE FAILED)
+       ------------------------------------------------------------ */
+
+    private fun resumeAlarm() {
+        val intent = Intent(this, AlarmService::class.java).apply {
+            action = AlarmService.ACTION_RESUME
+        }
+        startService(intent)
+    }
+
+    /* ------------------------------------------------------------
+       ⏹️ STOP ALARM COMPLETELY
        ------------------------------------------------------------ */
 
     private fun stopAlarmAndClose() {
-
-        val stopIntent = Intent(this, AlarmService::class.java).apply {
+        val intent = Intent(this, AlarmService::class.java).apply {
             action = AlarmService.ACTION_STOP
         }
-
-        startService(stopIntent)
-
+        startService(intent)
         finishAndRemoveTask()
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        // ❌ DO NOTHING HERE
     }
 }

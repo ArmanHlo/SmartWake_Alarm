@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,6 +16,7 @@ import kotlin.random.Random
 @Composable
 fun QuickReactionTapScreen(
     onSuccess: () -> Unit,
+    onFailure: () -> Unit,
     targetHits: Int = 5
 ) {
 
@@ -47,7 +48,7 @@ fun QuickReactionTapScreen(
         val maxWidth = maxWidth
         val maxHeight = maxHeight
 
-        // empty tap = fail
+        // ❌ empty tap = failure → resume alarm
         Box(
             Modifier
                 .fillMaxSize()
@@ -55,11 +56,12 @@ fun QuickReactionTapScreen(
                     failed = true
                     hits = 0
                     moveTarget()
+                    onFailure()
                 }
         )
 
         Text(
-            "Quick Tap: $hits / $targetHits",
+            text = "Quick Tap: $hits / $targetHits",
             color = Color.White,
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -68,13 +70,13 @@ fun QuickReactionTapScreen(
 
         if (failed) {
             Text(
-                "Missed! Restarting...",
+                text = "Missed! Alarm resumed.",
                 color = Color.Red,
                 modifier = Modifier.align(Alignment.Center)
             )
         }
 
-        // target
+        // 🎯 target
         Box(
             modifier = Modifier
                 .offset(
@@ -89,17 +91,33 @@ fun QuickReactionTapScreen(
                     failed = false
 
                     if (hits >= targetHits) {
+                        // ✅ challenge solved
                         onSuccess()
                     } else {
                         moveTarget()
                     }
                 }
         )
+
+        // optional manual give up
+        TextButton(
+            onClick = {
+                onFailure()
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 24.dp)
+        ) {
+            Text("Give up", color = Color.White)
+        }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 fun QuickReactionPreview() {
-    QuickReactionTapScreen(onSuccess = {})
+    QuickReactionTapScreen(
+        onSuccess = {},
+        onFailure = {}
+    )
 }

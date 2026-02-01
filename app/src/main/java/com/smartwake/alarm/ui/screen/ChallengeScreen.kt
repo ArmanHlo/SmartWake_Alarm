@@ -20,7 +20,7 @@ fun ChallengeScreen(
 ) {
 
     var question by remember {
-        mutableStateOf(MathQuestionGenerator.generate(difficulty))
+        mutableStateOf(MathQuestionGenerator.generate())
     }
 
     var input by remember { mutableStateOf("") }
@@ -91,12 +91,12 @@ fun ChallengeScreen(
                         return@Button
                     }
 
-                    question = MathQuestionGenerator.generate(difficulty)
+                    question = MathQuestionGenerator.generate()
 
                 } else {
                     error = true
                     input = ""
-                    question = MathQuestionGenerator.generate(difficulty)
+                    question = MathQuestionGenerator.generate()
                 }
             }
         ) {

@@ -1,37 +1,40 @@
 package com.smartwake.alarm.AlarmChallages
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.random.Random
-
-/* ---------------- MEMORY SCREEN ---------------- */
 
 @Composable
 fun MemoryChallengeScreen(
     onSuccess: () -> Unit,
-    difficulty: Int = 4 // number length
+    onFailure: () -> Unit
 ) {
+    val pattern = remember { List(4) { Random.nextInt(0, 4) } }
 
-    var sequence by remember { mutableStateOf(generateSequence(difficulty)) }
-    var showSequence by remember { mutableStateOf(true) }
-    var input by remember { mutableStateOf("") }
+    var showIndex by remember { mutableStateOf(-1) }
+    var userInput by remember { mutableStateOf(listOf<Int>()) }
+    var showingPattern by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
 
-    /* ---------- SHOW SEQUENCE ---------- */
-
-    LaunchedEffect(sequence) {
-        showSequence = true
-        delay(3000)
-        showSequence = false
-        error = false
+    // 🔹 Show pattern sequence
+    LaunchedEffect(Unit) {
+        delay(500)
+        for (index in pattern) {
+            showIndex = index
+            delay(600)
+            showIndex = -1
+            delay(300)
+        }
+        showingPattern = false
     }
 
     Column(
@@ -43,67 +46,63 @@ fun MemoryChallengeScreen(
     ) {
 
         Text(
-            "Memory Challenge",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
+            text = if (showingPattern) "Memorize the pattern" else "Repeat the pattern",
+            style = MaterialTheme.typography.headlineMedium
         )
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
 
-        if (showSequence) {
-
-            Text(
-                sequence,
-                fontSize = 48.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-        } else {
-
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                label = { Text("Enter numbers") },
-                singleLine = true
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            Button(
-                onClick = {
-                    if (input == sequence) {
-                        onSuccess()
-                    } else {
-                        error = true
-                        input = ""
-                        sequence = generateSequence(difficulty)
-                    }
-                }
-            ) {
-                Text("Submit")
-            }
-
-            if (error) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Wrong! Try again",
-                    color = MaterialTheme.colorScheme.error
+        // 🔹 Pattern display (visual memory)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(4) { index ->
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .background(
+                            if (showIndex == index) Color.Yellow else Color.Gray,
+                            RoundedCornerShape(12.dp)
+                        )
                 )
             }
         }
+
+        Spacer(Modifier.height(32.dp))
+
+        // 🔹 User input area
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(4) { index ->
+                Box(
+                    modifier = Modifier
+                        .size(70.dp)
+                        .background(Color.Blue, RoundedCornerShape(14.dp))
+                        .clickable(enabled = !showingPattern) {
+
+                            userInput = userInput + index
+
+                            val currentStep = userInput.lastIndex
+                            if (pattern[currentStep] != index) {
+                                error = true
+                                onFailure()
+                            } else if (userInput.size == pattern.size) {
+                                onSuccess()
+                            }
+                        }
+                )
+            }
+        }
+
+        if (error) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "Wrong pattern! Alarm resumed.",
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        TextButton(onClick = onFailure) {
+            Text("Give up")
+        }
     }
-}
-
-/* ---------------- PREVIEW ---------------- */
-
-@Preview(showBackground = true)
-@Composable
-fun MemoryChallengePreview() {
-    MemoryChallengeScreen(onSuccess = {})
-}
-
-/* ---------------- GENERATOR ---------------- */
-
-fun generateSequence(length: Int = 4): String {
-    return List(length) { Random.nextInt(0, 9) }.joinToString("")
 }

@@ -9,30 +9,20 @@ data class MathQuestion(
 
 object MathQuestionGenerator {
 
-    fun generate(level: Int = 1): MathQuestion {
+    fun generate(): MathQuestion {
 
-        val max = when (level) {
-            1 -> 10
-            2 -> 25
-            3 -> 50
-            else -> 10
-        }
+        // ✅ generate three 2-digit numbers (10–99)
+        val a = Random.nextInt(10, 100)
+        val b = Random.nextInt(10, 100)
+        val c = Random.nextInt(10, 100)
 
-        val a = Random.nextInt(1, max)
-        val b = Random.nextInt(1, max)
+        val answer = a + b + c
 
-        return when (Random.nextInt(4)) {
+        val question = "$a + $b + $c = ?"
 
-            0 -> MathQuestion("$a + $b = ?", a + b)
-
-            1 -> MathQuestion("$a - $b = ?", a - b)
-
-            2 -> MathQuestion("$a × $b = ?", a * b)
-
-            else -> {
-                val product = a * b
-                MathQuestion("$product ÷ $a = ?", b)
-            }
-        }
+        return MathQuestion(
+            question = question,
+            answer = answer
+        )
     }
 }

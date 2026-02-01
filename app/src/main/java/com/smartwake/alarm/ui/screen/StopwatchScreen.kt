@@ -1,5 +1,6 @@
 package com.smartwake.alarm.ui.screen
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -7,78 +8,81 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.smartwake.alarm.viewmodel.StopwatchViewModel
 
+@SuppressLint("ContextCastToActivity")
 @Composable
 fun StopwatchScreen() {
 
-    var running by remember { mutableStateOf(false) }
-    var elapsedMillis by remember { mutableStateOf(0L) }
-    var laps by remember { mutableStateOf(listOf<Long>()) }
+    val stopwatchViewModel: StopwatchViewModel = viewModel(
+        LocalContext.current as androidx.activity.ComponentActivity
+    )
 
-    /* ---------- STOPWATCH LOOP ---------- */
-
-    LaunchedEffect(running) {
-        var lastTime = System.currentTimeMillis()
-
-        while (running) {
-            delay(16) // ~60fps
-            val now = System.currentTimeMillis()
-            elapsedMillis += now - lastTime
-            lastTime = now
-        }
-    }
+    val running by stopwatchViewModel.running.collectAsState()
+    val elapsedMillis by stopwatchViewModel.elapsedMillis.collectAsState()
+    val laps by stopwatchViewModel.laps.collectAsState()
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
     ) {
 
-        Spacer(Modifier.height(40.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1.3f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
 
-        /* ---------- TIME DISPLAY ---------- */
+            Text(
+                formatStopwatch(elapsedMillis),
+                fontSize = 64.sp,
+                fontWeight = FontWeight.Bold
+            )
 
-        Text(
-            formatStopwatch(elapsedMillis),
-            fontSize = 48.sp,
-            fontWeight = FontWeight.Bold
-        )
+            Spacer(Modifier.height(28.dp))
 
-        Spacer(Modifier.height(24.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
 
-        /* ---------- BUTTONS ---------- */
-
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-
-            Button(
-                onClick = { running = !running }
-            ) {
-                Text(if (running) "Pause" else "Start")
-            }
-
-            OutlinedButton(
-                onClick = {
-                    if (running) {
-                        laps = laps + elapsedMillis
-                    } else {
-                        elapsedMillis = 0L
-                        laps = emptyList()
+                Button(
+                    onClick = {
+                        if (running) stopwatchViewModel.pause()
+                        else stopwatchViewModel.start()
                     }
+                ) {
+                    Text(if (running) "Pause" else "Start")
                 }
-            ) {
-                Text(if (running) "Lap" else "Reset")
+
+                OutlinedButton(
+                    onClick = {
+                        if (running) stopwatchViewModel.lap()
+                        else stopwatchViewModel.reset()
+                    }
+                ) {
+                    Text(if (running) "Lap" else "Reset")
+                }
             }
         }
 
-        Spacer(Modifier.height(24.dp))
 
-        /* ---------- LAP LIST ---------- */
+        Divider(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            thickness = 0.8.dp
+        )
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.7f)
         ) {
             itemsIndexed(laps.reversed()) { index, lap ->
                 Row(
@@ -95,12 +99,12 @@ fun StopwatchScreen() {
     }
 }
 
-/* ---------- FORMAT TIME ---------- */
 
+/* ---------- FORMAT TIME ---------- */
 fun formatStopwatch(ms: Long): String {
     val minutes = ms / 60000
     val seconds = (ms % 60000) / 1000
     val millis = (ms % 1000) / 10
-
     return "%02d:%02d.%02d".format(minutes, seconds, millis)
 }
+

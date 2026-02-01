@@ -17,7 +17,11 @@ class AlarmService : Service() {
     companion object {
         const val CHANNEL_ID = "alarm-channel"
         private const val NOTIFICATION_ID = 1001
+
         const val ACTION_STOP = "STOP_ALARM"
+        const val ACTION_PAUSE = "PAUSE_ALARM"
+        const val ACTION_RESUME = "RESUME_ALARM"
+
         const val EXTRA_MISSION = "extra_mission"
         private const val TAG = "AlarmService"
     }
@@ -40,9 +44,22 @@ class AlarmService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
 
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+
+            ACTION_PAUSE -> {
+                pauseAlarm()
+                return START_STICKY
+            }
+
+            ACTION_RESUME -> {
+                resumeAlarm()
+                return START_STICKY
+            }
         }
 
         val missionName =
@@ -70,24 +87,41 @@ class AlarmService : Service() {
                 RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                     ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
-            mediaPlayer = MediaPlayer().apply {
+            if (mediaPlayer == null) {
+                mediaPlayer = MediaPlayer().apply {
 
-                setDataSource(this@AlarmService, alarmUri)
+                    setDataSource(this@AlarmService, alarmUri)
 
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
 
-                isLooping = true
-                prepare()
-                start()
+                    isLooping = true
+                    prepare()
+                }
             }
+
+            mediaPlayer?.start()
 
         } catch (e: Exception) {
             Log.e(TAG, "Failed to play alarm", e)
+        }
+    }
+
+    private fun pauseAlarm() {
+        if (mediaPlayer?.isPlaying == true) {
+            mediaPlayer?.pause()
+            Log.d(TAG, "Alarm paused")
+        }
+    }
+
+    private fun resumeAlarm() {
+        if (mediaPlayer != null && mediaPlayer?.isPlaying == false) {
+            mediaPlayer?.start()
+            Log.d(TAG, "Alarm resumed")
         }
     }
 
@@ -130,10 +164,17 @@ class AlarmService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val notificationText =
+            if (mission == MissionType.NONE) {
+                "Tap to dismiss or snooze alarm"
+            } else {
+                "Complete mission to stop alarm"
+            }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("SmartWake Alarm")
-            .setContentText("Complete mission to stop alarm")
+            .setContentText(notificationText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

@@ -23,6 +23,7 @@ import com.smartwake.alarm.data.AlarmEntity
 import com.smartwake.alarm.viewmodel.AlarmViewModel
 import com.smartwake.alarm.viewmodel.AlarmViewModelFactory
 import com.smartwake.alarm.AlarmChallages.MissionType
+import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +39,12 @@ fun AlarmScreen() {
 
     var showAddAlarm by rememberSaveable { mutableStateOf(false) }
     var editAlarm by rememberSaveable { mutableStateOf<AlarmEntity?>(null) }
+
+    /* ================= SORT ALARMS BY NEXT RING TIME ================= */
+
+    val sortedAlarms = alarms.sortedBy {
+        nextTriggerTime(it.hour, it.minute)
+    }
 
     /* ================= BOTTOM SHEET ================= */
 
@@ -114,14 +121,14 @@ fun AlarmScreen() {
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            if (alarms.isEmpty()) {
+            if (sortedAlarms.isEmpty()) {
 
                 EmptyAlarmState()
 
             } else {
 
                 LazyColumn {
-                    items(alarms, key = { it.id }) { alarm ->
+                    items(sortedAlarms, key = { it.id }) { alarm ->
 
                         AlarmCard(
                             alarm = alarm,
@@ -198,9 +205,12 @@ private fun AlarmCard(
                         fontSize = 48.sp,
                         fontWeight = FontWeight.Light
                     )
-
                     Text(
-                        text = AlarmScheduler.repeatDaysToText(alarm.repeatDays),
+                        text = dayLabel(
+                            hour = alarm.hour,
+                            minute = alarm.minute,
+                            repeatDays = alarm.repeatDays
+                        ),
                         style = MaterialTheme.typography.bodyMedium
                     )
 
@@ -235,7 +245,50 @@ private fun AlarmCard(
 }
 
 /* ============================================================
-   FORMAT ENUM LABEL
+   TIME HELPERS
+   ============================================================ */
+
+fun nextTriggerTime(hour: Int, minute: Int): Long {
+    val now = Calendar.getInstance()
+
+    val alarmTime = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+
+    if (alarmTime.before(now)) {
+        alarmTime.add(Calendar.DAY_OF_YEAR, 1)
+    }
+
+    return alarmTime.timeInMillis
+}
+
+fun dayLabel(
+    hour: Int,
+    minute: Int,
+    repeatDays: String
+): String {
+    // If alarm repeats → Google Clock does NOT show Today/Tomorrow
+    if (repeatDays.isNotEmpty()) {
+        return AlarmScheduler.repeatDaysToText(repeatDays)
+    }
+
+    val now = Calendar.getInstance()
+
+    val alarmTime = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+
+    return if (alarmTime.before(now)) "Tomorrow" else "Today"
+}
+
+/* ============================================================
+   MISSION FORMATTER
    ============================================================ */
 
 private fun formatMission(value: String): String =
