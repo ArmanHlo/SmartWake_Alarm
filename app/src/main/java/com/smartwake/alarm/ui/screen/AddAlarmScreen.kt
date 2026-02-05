@@ -1,27 +1,34 @@
 package com.smartwake.alarm.ui.screen
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartwake.alarm.data.AlarmEntity
 import com.smartwake.alarm.AlarmChallages.MissionType
 import java.time.LocalTime
+import java.util.Locale
 import kotlinx.coroutines.launch
-
-/* ============================================================
-   MAIN SCREEN
-   ============================================================ */
 
 @Composable
 fun AddAlarmScreen(
@@ -29,353 +36,434 @@ fun AddAlarmScreen(
     onCancel: () -> Unit,
     onSave: (Int, Int, String, String, Boolean, MissionType) -> Unit
 ) {
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("smartwake_prefs", Context.MODE_PRIVATE)
+    val is24HourPref = prefs.getBoolean("format24h", false)
 
     val now = LocalTime.now()
-
     val initialHour24 = alarm?.hour ?: now.hour
     val initialMinute = alarm?.minute ?: now.minute
 
-    var hour by remember(alarm?.id) {
-        mutableStateOf(
-            if (initialHour24 == 0) 12
-            else if (initialHour24 > 12) initialHour24 - 12
-            else initialHour24
-        )
-    }
-
+    var hour24 by remember(alarm?.id) { mutableStateOf(initialHour24) }
     var minute by remember(alarm?.id) { mutableStateOf(initialMinute) }
-    var isAm by remember(alarm?.id) { mutableStateOf(initialHour24 < 12) }
+    
+    var displayHour12 by remember(hour24) { 
+        mutableStateOf(if (hour24 == 0) 12 else if (hour24 > 12) hour24 - 12 else hour24) 
+    }
+    var isAm by remember(hour24) { mutableStateOf(hour24 < 12) }
 
-    var label by remember(alarm?.id) { mutableStateOf(alarm?.label ?: "Alarm") }
+    var label by remember(alarm?.id) { mutableStateOf(alarm?.label ?: "") }
     var snoozeEnabled by remember(alarm?.id) { mutableStateOf(alarm?.snooze ?: true) }
     var snoozeMinutes by remember(alarm?.id) { mutableStateOf(5) }
 
     var mission by remember(alarm?.id) {
-        mutableStateOf(
-            alarm?.mission?.let { MissionType.valueOf(it) }
-                ?: MissionType.NONE
-        )
+        mutableStateOf(alarm?.mission?.let { try { MissionType.valueOf(it) } catch(e:Exception) { MissionType.NONE } } ?: MissionType.NONE)
     }
+    
+    var previewMission by remember { mutableStateOf<MissionType?>(null) }
 
     val selectedDays = remember(alarm?.id) {
         mutableStateListOf<Int>().apply {
-            alarm?.repeatDays
-                ?.split(",")
-                ?.mapNotNull { it.toIntOrNull() }
-                ?.let { addAll(it) }
+            alarm?.repeatDays?.split(",")?.mapNotNull { it.toIntOrNull() }?.let { addAll(it) }
         }
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF121212))
-            .padding(horizontal = 16.dp)
-    ) {
-
-        /* ---------- TOP BAR ---------- */
-
-        item {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface)
+        ) {
+            // --- 🏆 PREMIUM TOP BAR ---
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
-                TextButton(onClick = onCancel) {
-                    Text("Cancel", color = Color(0xFFFFA000))
+                TextButton(onClick = onCancel) { 
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) 
                 }
-
                 Text(
-                    if (alarm == null) "Add Alarm" else "Edit Alarm",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
+                    text = if (alarm == null) "New Alarm" else "Edit Alarm", 
+                    style = MaterialTheme.typography.titleLarge, 
+                    fontWeight = FontWeight.Black
                 )
+                Button(
+                    onClick = {
+                        onSave(hour24, minute, selectedDays.sorted().joinToString(","), label, snoozeEnabled, mission)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)
+                ) {
+                    Text("Save", fontWeight = FontWeight.Bold)
+                }
+            }
 
-                TextButton(onClick = {
+            LazyColumn(
+                modifier = Modifier.weight(1f).padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                // --- 🕒 PREMIUM TIME PICKER ---
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(32.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.1f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // Center Highlight Overlay
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.85f)
+                                    .height(60.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                            ) { }
 
-                    val finalHour24 = when {
-                        isAm && hour == 12 -> 0
-                        !isAm && hour == 12 -> 12
-                        isAm -> hour
-                        else -> hour + 12
+                            Row(
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (is24HourPref) {
+                                    LoopWheel(0..23, hour24, "%02d") { hour24 = it }
+                                } else {
+                                    LoopWheel(1..12, displayHour12) { selected12h ->
+                                        displayHour12 = selected12h
+                                        hour24 = when {
+                                            isAm && selected12h == 12 -> 0
+                                            !isAm && selected12h == 12 -> 12
+                                            isAm -> selected12h
+                                            else -> selected12h + 12
+                                        }
+                                    }
+                                }
+                                
+                                Text(":", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 12.dp), fontWeight = FontWeight.Light)
+                                
+                                LoopWheel(0..59, minute, "%02d") { minute = it }
+                                
+                                if (!is24HourPref) {
+                                    Spacer(Modifier.width(20.dp))
+                                    AmPmWheelPremium(isAm) { am ->
+                                        isAm = am
+                                        hour24 = when {
+                                            am && displayHour12 == 12 -> 0
+                                            !am && displayHour12 == 12 -> 12
+                                            am -> displayHour12
+                                            else -> displayHour12 + 12
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
+                }
 
-                    onSave(
-                        finalHour24,
-                        minute,
-                        selectedDays.sorted().joinToString(","),
-                        label,
-                        snoozeEnabled,
-                        mission
-                    )
+                item { RepeatDaysRowPremium(selectedDays) }
+                
+                item { 
+                    PremiumInputRow(label = "Alarm Label") {
+                        OutlinedTextField(
+                            value = label,
+                            onValueChange = { label = it },
+                            placeholder = { Text("e.g. Morning Jog", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+                            )
+                        )
+                    }
+                }
 
-                }) {
-                    Text("Save", color = Color(0xFFFFA000))
+                item { SnoozeRowPremium(snoozeEnabled, snoozeMinutes) { e, m -> snoozeEnabled = e; snoozeMinutes = m } }
+                
+                item { 
+                    MissionRowPremium(
+                        selected = mission, 
+                        onPreview = { previewMission = it },
+                        onChange = { mission = it }
+                    ) 
+                }
+
+                item { Spacer(Modifier.height(40.dp)) }
+            }
+        }
+
+        if (previewMission != null) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).clickable(enabled = false) {}) {
+                MissionRunnerScreen(
+                    mission = previewMission!!,
+                    startedInitial = true,
+                    isPreview = true,
+                    onStart = {},
+                    onSolved = { previewMission = null },
+                    onFailed = { previewMission = null }
+                )
+                IconButton(
+                    onClick = { previewMission = null },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).statusBarsPadding()
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Close Preview", tint = Color.White)
                 }
             }
         }
-
-        /* ---------- TIME PICKER ---------- */
-
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LoopWheel(1..12, hour) { hour = it }
-                Spacer(Modifier.width(12.dp))
-                LoopWheel(0..59, minute, "%02d") { minute = it }
-                Spacer(Modifier.width(12.dp))
-                AmPmWheel(isAm) { isAm = it }
-            }
-        }
-
-        item { RepeatDaysRow(selectedDays) }
-        item { LabelRow(label) { label = it } }
-        item { SnoozeRow(snoozeEnabled, snoozeMinutes) { e, m -> snoozeEnabled = e; snoozeMinutes = m } }
-        item { MissionRow(mission) { mission = it } }
-
-        item { Spacer(Modifier.height(40.dp)) }
     }
 }
 
-/* ============================================================
-   LOOP WHEEL
-   ============================================================ */
-
 @Composable
 fun LoopWheel(range: IntRange, value: Int, format: String = "%d", onChange: (Int) -> Unit) {
-
     val items = range.toList()
-    val infinite = 10000
+    val infinite = 1000
     val startIndex = infinite / 2 - (infinite / 2 % items.size) + items.indexOf(value)
-
     val state = rememberLazyListState(startIndex)
     val scope = rememberCoroutineScope()
 
     LazyColumn(
         state = state,
-        modifier = Modifier.height(150.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = Modifier.height(180.dp).width(75.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        contentPadding = PaddingValues(vertical = 60.dp)
     ) {
         items(infinite) { i ->
             val item = items[i % items.size]
-
+            val isSelected = item == value
+            
             Text(
-                String.format(format, item),
-                fontSize = if (item == value) 34.sp else 18.sp,
-                fontWeight = if (item == value) FontWeight.Bold else FontWeight.Normal,
-                color = if (item == value) Color.White else Color.Gray,
-                modifier = Modifier.padding(6.dp).clickable {
-                    onChange(item)
-                    scope.launch { state.animateScrollToItem(i) }
-                }
+                text = String.format(format, item),
+                style = if (isSelected) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall,
+                fontWeight = if (isSelected) FontWeight.Black else FontWeight.Normal,
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                modifier = Modifier
+                    .padding(vertical = 12.dp)
+                    .clickable {
+                        onChange(item)
+                        scope.launch { state.animateScrollToItem(i - 1) }
+                    }
             )
         }
     }
 }
 
-/* ============================================================
-   AM PM
-   ============================================================ */
-
 @Composable
-fun AmPmWheel(isAm: Boolean, onChange: (Boolean) -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-
-        Text("AM",
-            fontSize = if (isAm) 26.sp else 18.sp,
-            color = if (isAm) Color.White else Color.Gray,
-            modifier = Modifier.padding(6.dp).clickable { onChange(true) })
-
-        Text("PM",
-            fontSize = if (!isAm) 26.sp else 18.sp,
-            color = if (!isAm) Color.White else Color.Gray,
-            modifier = Modifier.padding(6.dp).clickable { onChange(false) })
+fun AmPmWheelPremium(isAm: Boolean, onChange: (Boolean) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceColorAtElevation(4.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(4.dp)) {
+            listOf(true, false).forEach { am ->
+                val label = if (am) "AM" else "PM"
+                val selected = isAm == am
+                Surface(
+                    modifier = Modifier
+                        .size(width = 56.dp, height = 40.dp)
+                        .clickable { onChange(am) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.Black else FontWeight.Bold,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
-/* ============================================================
-   REPEAT DAYS
-   ============================================================ */
+@Composable
+fun PremiumInputRow(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black)
+        content()
+    }
+}
 
 @Composable
-fun RepeatDaysRow(selected: SnapshotStateList<Int>) {
-
-    val days = listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat")
-
-    Column(Modifier.padding(vertical = 8.dp)) {
-
-        Text("Repeat", color = Color.White)
-
-        Spacer(Modifier.height(8.dp))
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-
-            itemsIndexed(days) { index, day ->
-
+fun RepeatDaysRowPremium(selected: SnapshotStateList<Int>) {
+    val days = listOf("S","M","T","W","T","F","S")
+    PremiumInputRow(label = "Repeat") {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            days.forEachIndexed { index, day ->
                 val calendarDay = index + 1
                 val isSelected = selected.contains(calendarDay)
-
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) Color(0xFFFFA000) else Color(0xFF1E1E1E),
-                    modifier = Modifier.clickable {
-                        if (isSelected) selected.remove(calendarDay)
-                        else selected.add(calendarDay)
-                    }
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable {
+                            if (isSelected) selected.remove(calendarDay)
+                            else selected.add(calendarDay)
+                        },
+                    shape = CircleShape,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                    border = if (!isSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
                 ) {
-                    Text(
-                        day,
-                        color = if (isSelected) Color.Black else Color.White,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(day, fontWeight = FontWeight.Black, color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SnoozeRowPremium(enabled: Boolean, minutes: Int, onChange: (Boolean, Int) -> Unit) {
+    PremiumInputRow(label = "Snooze") {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Snooze Enabled", fontWeight = FontWeight.Bold)
+                        Text("Allow extra time to wake up", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = enabled, 
+                        onCheckedChange = { onChange(it, minutes) },
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary)
                     )
                 }
-            }
-        }
-    }
-}
-
-/* ============================================================
-   LABEL
-   ============================================================ */
-
-@Composable
-fun LabelRow(label: String, onChange: (String) -> Unit) {
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Text("Label", color = Color.White)
-        OutlinedTextField(label, onChange, modifier = Modifier.fillMaxWidth())
-    }
-}
-
-/* ============================================================
-   SNOOZE
-   ============================================================ */
-
-@Composable
-fun SnoozeRow(enabled: Boolean, minutes: Int, onChange: (Boolean, Int) -> Unit) {
-
-    val options = listOf(5, 10, 15, 20, 30)
-
-    Column(Modifier.padding(vertical = 8.dp)) {
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Snooze", color = Color.White, modifier = Modifier.weight(1f))
-            Switch(checked = enabled, onCheckedChange = { onChange(it, minutes) })
-        }
-
-        if (enabled) {
-
-            Spacer(Modifier.height(8.dp))
-
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-
-                items(options) { option ->
-
-                    val selected = option == minutes
-
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (selected) Color(0xFFFFA000) else Color(0xFF1E1E1E),
-                        modifier = Modifier.clickable { onChange(true, option) }
-                    ) {
-                        Text(
-                            "$option min",
-                            color = if (selected) Color.Black else Color.White,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/* ============================================================
-   MISSION WITH PREVIEW
-   ============================================================ */
-
-@Composable
-fun MissionRow(selected: MissionType, onChange: (MissionType) -> Unit) {
-
-    val options = MissionType.values().toList()
-    var expanded by remember { mutableStateOf(false) }
-
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-
-        Column(Modifier.weight(1f)) {
-
-            Text("Mission", color = Color.White)
-
-            Box {
-                Text(
-                    selected.name,
-                    color = Color.White,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF1E1E1E), RoundedCornerShape(8.dp))
-                        .padding(12.dp)
-                        .clickable { expanded = true }
-                )
-
-                DropdownMenu(expanded, { expanded = false }) {
-                    options.forEach {
-                        DropdownMenuItem(
-                            text = { Text(it.name) },
-                            onClick = {
-                                onChange(it)
-                                expanded = false
+                if (enabled) {
+                    HorizontalDivider(Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(5, 10, 15, 30).forEach { min ->
+                            val selected = minutes == min
+                            Surface(
+                                modifier = Modifier.weight(1f).height(44.dp).clickable { onChange(true, min) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                border = if (!selected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("${min}m", style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.Black else FontWeight.Bold)
+                                }
                             }
-                        )
+                        }
                     }
                 }
             }
         }
-
-        Surface(
-            modifier = Modifier.weight(1f).height(110.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = Color(0xFF1E1E1E)
-        ) {
-            MissionPreview(selected)
-        }
     }
 }
 
-/* ============================================================
-   MISSION PREVIEW
-   ============================================================ */
-
 @Composable
-fun MissionPreview(type: MissionType) {
+fun MissionRowPremium(selected: MissionType, onPreview: (MissionType) -> Unit, onChange: (MissionType) -> Unit) {
+    val configuration = LocalConfiguration.current
+    val screenWidth = configuration.screenWidthDp.dp
+    // Adjusting card width to ensure the next card is partially visible
+    // Screen width - 48dp (padding) - 16dp (gap) / 2.2 approximately
+    val cardWidth = (screenWidth - 64.dp) / 2.2f 
 
-    Box(
-        Modifier.fillMaxSize().padding(12.dp),
-        contentAlignment = Alignment.Center
-    ) {
+    PremiumInputRow(label = "Wake Up Mission") {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(end = 24.dp)
+        ) {
+            items(MissionType.values()) { type ->
+                val isSelected = selected == type
+                Surface(
+                    modifier = Modifier.width(cardWidth).height(200.dp).clickable { onChange(type) },
+                    shape = RoundedCornerShape(28.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                    border = androidx.compose.foundation.BorderStroke(2.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(56.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = when(type) {
+                                        MissionType.MATH -> "∑"
+                                        MissionType.MEMORY -> "🧠"
+                                        MissionType.PATTERN -> "🔢"
+                                        MissionType.REACTION -> "⚡"
+                                        else -> "🔔"
+                                    },
+                                    fontSize = 28.sp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = type.name.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() },
+                                fontWeight = FontWeight.Black,
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = when(type) {
+                                    MissionType.MATH -> "Solve math"
+                                    MissionType.MEMORY -> "Match numbers"
+                                    MissionType.PATTERN -> "Follow logic"
+                                    MissionType.REACTION -> "Tap fast"
+                                    else -> "Instant stop"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1
+                            )
+                        }
 
-        when (type) {
-
-            MissionType.MATH ->
-                Text("3 + 7 = ?", color = Color.White, fontSize = 20.sp)
-
-            MissionType.MEMORY ->
-                Text("4 9 2 7", color = Color.White, fontSize = 20.sp)
-
-            MissionType.PATTERN ->
-                Text("🔴 🔵 🟢", fontSize = 20.sp)
-
-            MissionType.REACTION ->
-                Text("⚡ TAP FAST!", fontSize = 20.sp)
-
-            MissionType.NONE ->
-                Text("No challenge", color = Color.Gray)
+                        if (type != MissionType.NONE) {
+                            Button(
+                                onClick = { onPreview(type) },
+                                modifier = Modifier.fillMaxWidth().height(36.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(0.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Preview", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        } else {
+                            Spacer(Modifier.height(36.dp))
+                        }
+                    }
+                }
+            }
         }
     }
 }

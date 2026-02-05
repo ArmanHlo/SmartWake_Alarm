@@ -1,96 +1,77 @@
 package com.smartwake.alarm.ui.screen
 
-import androidx.compose.foundation.combinedClickable
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.smartwake.alarm.alarm.AlarmScheduler
+import com.smartwake.alarm.AlarmChallages.MissionType
 import com.smartwake.alarm.data.AlarmEntity
 import com.smartwake.alarm.viewmodel.AlarmViewModel
 import com.smartwake.alarm.viewmodel.AlarmViewModelFactory
-import com.smartwake.alarm.AlarmChallages.MissionType
-import java.util.Calendar
+import java.util.*
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmScreen() {
-
     val context = LocalContext.current.applicationContext
+    val prefs = context.getSharedPreferences("smartwake_prefs", Context.MODE_PRIVATE)
+    val is24Hour = prefs.getBoolean("format24h", false)
 
-    val viewModel: AlarmViewModel = viewModel(
-        factory = AlarmViewModelFactory(context)
-    )
-
+    val viewModel: AlarmViewModel = viewModel(factory = AlarmViewModelFactory(context))
     val alarms by viewModel.alarms.collectAsStateWithLifecycle()
 
     var showAddAlarm by rememberSaveable { mutableStateOf(false) }
     var editAlarm by rememberSaveable { mutableStateOf<AlarmEntity?>(null) }
+    var showPreviewMission by remember { mutableStateOf<MissionType?>(null) }
 
-    /* ================= SORT ALARMS BY NEXT RING TIME ================= */
-
-    val sortedAlarms = alarms.sortedBy {
-        nextTriggerTime(it.hour, it.minute)
-    }
-
-    /* ================= BOTTOM SHEET ================= */
+    val sortedAlarms = alarms.sortedBy { AlarmScheduler.calculateNextTriggerTime(it.hour, it.minute, it.repeatDays) }
+    val nextAlarm = sortedAlarms.firstOrNull { it.enabled }
 
     if (showAddAlarm || editAlarm != null) {
-
         ModalBottomSheet(
             onDismissRequest = {
                 showAddAlarm = false
                 editAlarm = null
             },
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 8.dp
         ) {
-
             AddAlarmScreen(
                 alarm = editAlarm,
                 onCancel = {
                     showAddAlarm = false
                     editAlarm = null
                 },
-                onSave = { hour, minute, repeatDays, label, snooze, mission ->
-
+                onSave = { h, m, days, label, snooze, mission ->
                     if (editAlarm == null) {
-
-                        viewModel.addAlarm(
-                            hour = hour,
-                            minute = minute,
-                            repeatDays = repeatDays,
-                            label = label,
-                            snooze = snooze,
-                            mission = mission
-                        )
-
+                        viewModel.addAlarm(h, m, days, label, snooze, mission)
                     } else {
-
-                        viewModel.updateAlarm(
-                            editAlarm!!.copy(
-                                hour = hour,
-                                minute = minute,
-                                repeatDays = repeatDays,
-                                label = label,
-                                snooze = snooze,
-                                mission = mission.name
-                            )
-                        )
+                        viewModel.updateAlarm(editAlarm!!.copy(hour = h, minute = m, repeatDays = days, label = label, snooze = snooze, mission = mission.name))
                     }
-
                     showAddAlarm = false
                     editAlarm = null
                 }
@@ -98,46 +79,270 @@ fun AlarmScreen() {
         }
     }
 
-    /* ================= MAIN UI ================= */
+    if (showPreviewMission != null) {
+        ModalBottomSheet(
+            onDismissRequest = { showPreviewMission = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = { BottomSheetDefaults.DragHandle() }
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                MissionRunnerScreen(
+                    mission = showPreviewMission!!,
+                    startedInitial = true,
+                    onStart = {},
+                    onSolved = { showPreviewMission = null },
+                    onFailed = { showPreviewMission = null }
+                )
+            }
+        }
+    }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddAlarm = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Alarm")
+            FloatingActionButton(
+                onClick = { showAddAlarm = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(20.dp),
+                elevation = FloatingActionButtonDefaults.elevation(8.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size(32.dp))
             }
         }
     ) { padding ->
-
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            item {
+                Spacer(Modifier.height(32.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "SmartWake", 
+                            style = MaterialTheme.typography.displaySmall, 
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            "Your personal sleep assistant", 
+                            style = MaterialTheme.typography.bodyMedium, 
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
 
-            Text(
-                text = "Alarm",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
+            // --- 🚀 SUPER PREMIUM FEATURE: NEXT ALARM COUNTDOWN ---
+            if (nextAlarm != null) {
+                item {
+                    NextAlarmCountdownCard(nextAlarm)
+                }
+            }
+
+            item {
+                Text(
+                    "Missions", 
+                    style = MaterialTheme.typography.titleLarge, 
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MissionTryCardSmall("Math", Icons.Default.Functions, Modifier.weight(1f)) { showPreviewMission = MissionType.MATH }
+                        MissionTryCardSmall("Memory", Icons.Default.Psychology, Modifier.weight(1f)) { showPreviewMission = MissionType.MEMORY }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MissionTryCardSmall("Logic", Icons.Default.Extension, Modifier.weight(1f)) { showPreviewMission = MissionType.PATTERN }
+                        MissionTryCardSmall("Reaction", Icons.Default.FlashOn, Modifier.weight(1f)) { showPreviewMission = MissionType.REACTION }
+                    }
+                }
+            }
+
+            item {
+                Text(
+                    "Your Alarms", 
+                    style = MaterialTheme.typography.titleLarge, 
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
 
             if (sortedAlarms.isEmpty()) {
-
-                EmptyAlarmState()
-
+                item {
+                    EmptyAlarmsState()
+                }
             } else {
+                items(items = sortedAlarms, key = { it.id }) { alarm ->
+                    AlarmCardPremium(
+                        alarm = alarm,
+                        is24Hour = is24Hour,
+                        onToggle = { enabled -> viewModel.toggle(alarm, enabled) },
+                        onClick = { editAlarm = alarm },
+                        onDelete = { viewModel.deleteAlarm(alarm) }
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(100.dp)) }
+        }
+    }
+}
 
-                LazyColumn {
-                    items(sortedAlarms, key = { it.id }) { alarm ->
+@Composable
+fun NextAlarmCountdownCard(alarm: AlarmEntity) {
+    val timeLeft = remember(alarm) {
+        val diff = AlarmScheduler.calculateNextTriggerTime(alarm.hour, alarm.minute, alarm.repeatDays) - System.currentTimeMillis()
+        val hours = TimeUnit.MILLISECONDS.toHours(diff)
+        val minutes = TimeUnit.MILLISECONDS.toMinutes(diff) % 60
+        if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+    }
 
-                        AlarmCard(
-                            alarm = alarm,
-                            onToggle = { enabled ->
-                                viewModel.toggle(alarm, enabled)
-                            },
-                            onEdit = { editAlarm = alarm },
-                            onDelete = { viewModel.deleteAlarm(alarm) }
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+    ) {
+        Row(
+            modifier = Modifier.padding(24.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
+            }
+            Spacer(Modifier.width(20.dp))
+            Column {
+                Text("Next alarm in", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text(timeLeft, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+}
+
+@Composable
+fun MissionTryCardSmall(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.height(100.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun AlarmCardPremium(
+    alarm: AlarmEntity,
+    is24Hour: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onClick: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(32.dp),
+        color = if (alarm.enabled) MaterialTheme.colorScheme.surfaceColorAtElevation(4.dp) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        modifier = Modifier.fillMaxWidth(),
+        border = if (alarm.enabled) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)) else null
+    ) {
+        Column(Modifier.padding(24.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    val timeText = if (is24Hour) {
+                        "%02d:%02d".format(alarm.hour, alarm.minute)
+                    } else {
+                        val h = if (alarm.hour == 0) 12 else if (alarm.hour > 12) alarm.hour - 12 else alarm.hour
+                        "%d:%02d".format(h, alarm.minute)
+                    }
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(timeText, fontSize = 48.sp, fontWeight = FontWeight.Black, color = if (alarm.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                        if (!is24Hour) {
+                            Text(
+                                text = if (alarm.hour < 12) " AM" else " PM", 
+                                fontSize = 18.sp, 
+                                fontWeight = FontWeight.Bold, 
+                                color = if (alarm.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                                modifier = Modifier.padding(bottom = 10.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        AlarmScheduler.repeatDaysToText(alarm.repeatDays), 
+                        color = if (alarm.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, 
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                
+                Column(horizontalAlignment = Alignment.End) {
+                    Switch(
+                        checked = alarm.enabled, 
+                        onCheckedChange = onToggle,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
                         )
+                    )
+                    IconButton(onClick = { expanded = true }) {
+                        Icon(Icons.Default.MoreHoriz, contentDescription = "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            onClick = { onDelete(); expanded = false },
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) }
+                        )
+                    }
+                }
+            }
+            
+            if (alarm.enabled) {
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.FlashOn, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(4.dp))
+                            Text(formatMission(alarm.mission), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    if (alarm.label.isNotBlank()) {
+                        Spacer(Modifier.width(12.dp))
+                        Text(alarm.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -145,156 +350,86 @@ fun AlarmScreen() {
     }
 }
 
-/* ============================================================
-   EMPTY STATE
-   ============================================================ */
-
 @Composable
-private fun EmptyAlarmState() {
-
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "No alarms yet",
-            style = MaterialTheme.typography.bodyLarge
-        )
+fun EmptyAlarmsState() {
+    Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Surface(
+                modifier = Modifier.size(100.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.NotificationsNone, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("Your morning starts here", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Add an alarm to begin", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+        }
     }
 }
 
-/* ============================================================
-   ALARM CARD
-   ============================================================ */
+private fun formatMission(mission: String): String {
+    return try {
+        val type = MissionType.valueOf(mission)
+        @Suppress("DEPRECATION")
+        type.name.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+    } catch (e: Exception) {
+        "None"
+    }
+}
 
+@Preview(showBackground = true)
 @Composable
-private fun AlarmCard(
-    alarm: AlarmEntity,
-    onToggle: (Boolean) -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
-) {
-
-    var showMenu by remember { mutableStateOf(false) }
-
-    Box {
-
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            tonalElevation = 3.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp)
-                .combinedClickable(
-                    onClick = onEdit,
-                    onLongClick = { showMenu = true }
-                )
-        ) {
-
-            Row(
+fun AlarmScreenPreview() {
+    MaterialTheme {
+        Scaffold { padding ->
+            LazyColumn(
                 modifier = Modifier
-                    .padding(20.dp)
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-
-                Column(modifier = Modifier.weight(1f)) {
-
-                    Text(
-                        text = "%02d:%02d".format(alarm.hour, alarm.minute),
-                        fontSize = 48.sp,
-                        fontWeight = FontWeight.Light
-                    )
-                    Text(
-                        text = dayLabel(
-                            hour = alarm.hour,
-                            minute = alarm.minute,
-                            repeatDays = alarm.repeatDays
-                        ),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-
-                    Spacer(Modifier.height(4.dp))
-
-                    Text(
-                        text = "Mission: ${formatMission(alarm.mission)}",
-                        style = MaterialTheme.typography.bodySmall
+                item {
+                    Spacer(Modifier.height(32.dp))
+                    Column {
+                        Text("SmartWake", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Text("Your personal sleep assistant", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                item {
+                    NextAlarmCountdownCard(AlarmEntity(hour = 7, minute = 30, enabled = true, repeatDays = "2,3,4,5,6"))
+                }
+                item {
+                    Text("Missions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            MissionTryCardSmall("Math", Icons.Default.Functions, Modifier.weight(1f)) {}
+                            MissionTryCardSmall("Memory", Icons.Default.Psychology, Modifier.weight(1f)) {}
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            MissionTryCardSmall("Logic", Icons.Default.Extension, Modifier.weight(1f)) {}
+                            MissionTryCardSmall("Reaction", Icons.Default.FlashOn, Modifier.weight(1f)) {}
+                        }
+                    }
+                }
+                item {
+                    Text("Your Alarms", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                }
+                item {
+                    AlarmCardPremium(
+                        alarm = AlarmEntity(hour = 8, minute = 0, enabled = true, label = "Work", mission = "MATH"),
+                        is24Hour = false,
+                        onToggle = {},
+                        onClick = {},
+                        onDelete = {}
                     )
                 }
-
-                Switch(
-                    checked = alarm.enabled,
-                    onCheckedChange = onToggle
-                )
             }
         }
-
-        DropdownMenu(
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false }
-        ) {
-            DropdownMenuItem(
-                text = { Text("Remove Alarm") },
-                onClick = {
-                    showMenu = false
-                    onDelete()
-                }
-            )
-        }
     }
 }
-
-/* ============================================================
-   TIME HELPERS
-   ============================================================ */
-
-fun nextTriggerTime(hour: Int, minute: Int): Long {
-    val now = Calendar.getInstance()
-
-    val alarmTime = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, hour)
-        set(Calendar.MINUTE, minute)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-
-    if (alarmTime.before(now)) {
-        alarmTime.add(Calendar.DAY_OF_YEAR, 1)
-    }
-
-    return alarmTime.timeInMillis
-}
-
-fun dayLabel(
-    hour: Int,
-    minute: Int,
-    repeatDays: String
-): String {
-    // If alarm repeats → Google Clock does NOT show Today/Tomorrow
-    if (repeatDays.isNotEmpty()) {
-        return AlarmScheduler.repeatDaysToText(repeatDays)
-    }
-
-    val now = Calendar.getInstance()
-
-    val alarmTime = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, hour)
-        set(Calendar.MINUTE, minute)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-
-    return if (alarmTime.before(now)) "Tomorrow" else "Today"
-}
-
-/* ============================================================
-   MISSION FORMATTER
-   ============================================================ */
-
-private fun formatMission(value: String): String =
-    runCatching { MissionType.valueOf(value) }
-        .getOrDefault(MissionType.MATH)
-        .name
-        .replace("_", " ")
-        .lowercase()
-        .replaceFirstChar { it.uppercase() }

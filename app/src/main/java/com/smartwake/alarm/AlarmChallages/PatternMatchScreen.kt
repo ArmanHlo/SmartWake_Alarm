@@ -3,87 +3,34 @@ package com.smartwake.alarm.AlarmChallages
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.sp
 import kotlin.random.Random
-
-/* ============================================================
-   PATTERN MATCH (SIMON GAME STYLE)
-   ============================================================ */
 
 @Composable
 fun PatternMatchScreen(
     onSuccess: () -> Unit,
-    onFailure: () -> Unit,
-    difficulty: Int = 4
+    onFailure: () -> Unit
 ) {
-
-    val colors = listOf(Color.Red, Color.Green, Color.Blue, Color.Yellow)
-
-    var pattern by remember { mutableStateOf(generatePattern(difficulty)) }
-    var userIndex by remember { mutableStateOf(0) }
-
-    var highlightIndex by remember { mutableStateOf(-1) }
-    var playingPattern by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf(false) }
-
-    // trigger restart safely
-    var restartKey by remember { mutableStateOf(0) }
-
-    /* ---------- PLAY PATTERN ---------- */
-
-    LaunchedEffect(pattern, restartKey) {
-
-        playingPattern = true
-        error = false
-        userIndex = 0
-
-        delay(500)
-
-        for (value in pattern) {
-            highlightIndex = value
-            delay(500)
-            highlightIndex = -1
-            delay(200)
-        }
-
-        playingPattern = false
+    // 🔢 Generate 5 random unique numbers for the challenge
+    var numbers by remember { 
+        mutableStateOf((1..99).shuffled().take(5)) 
     }
-
-    /* ---------- USER TAP ---------- */
-
-    fun handleTap(index: Int) {
-
-        if (playingPattern) return
-
-        if (pattern[userIndex] != index) {
-            error = true
-
-            // ❌ user failed → resume alarm
-            onFailure()
-
-            // reset pattern
-            restartKey++
-            pattern = generatePattern(difficulty)
-            return
-        }
-
-        userIndex++
-
-        if (userIndex == pattern.size) {
-            // ✅ solved successfully
-            onSuccess()
-        }
-    }
-
-    /* ---------- UI ---------- */
+    
+    val sortedNumbers = remember(numbers) { numbers.sorted() }
+    var nextToTapIndex by remember { mutableStateOf(0) }
+    var tappedIndices by remember { mutableStateOf(setOf<Int>()) }
+    var isError by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -92,77 +39,84 @@ fun PatternMatchScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-
         Text(
-            text = "Pattern Match",
-            style = MaterialTheme.typography.titleLarge
+            text = "Tap numbers in Order",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold
+        )
+        
+        Text(
+            text = "Smallest to Largest",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(40.dp))
 
-        Column {
-            for (row in 0..1) {
-                Row {
-                    for (col in 0..1) {
-                        val index = row * 2 + col
-                        val active = highlightIndex == index
-
-                        Box(
-                            modifier = Modifier
-                                .size(120.dp)
-                                .padding(8.dp)
-                                .background(
-                                    if (active) Color.White else colors[index],
-                                    CircleShape
-                                )
-                                .clickable { handleTap(index) }
-                        )
+        // 🔘 Grid of Numbers
+        Box(modifier = Modifier.height(300.dp)) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                items(numbers) { number ->
+                    val isTapped = tappedIndices.contains(number)
+                    
+                    Surface(
+                        modifier = Modifier
+                            .aspectRatio(1f)
+                            .clickable(enabled = !isTapped) {
+                                if (number == sortedNumbers[nextToTapIndex]) {
+                                    tappedIndices = tappedIndices + number
+                                    nextToTapIndex++
+                                    isError = false
+                                    
+                                    if (nextToTapIndex == numbers.size) {
+                                        onSuccess()
+                                    }
+                                } else {
+                                    isError = true
+                                    // Reset on error to make it a real challenge
+                                    tappedIndices = emptySet()
+                                    nextToTapIndex = 0
+                                    numbers = (1..99).shuffled().take(5)
+                                }
+                            },
+                        shape = CircleShape,
+                        color = when {
+                            isTapped -> MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                            else -> MaterialTheme.colorScheme.primaryContainer
+                        },
+                        tonalElevation = 4.dp
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = number.toString(),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isTapped) Color.Gray else MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-
-        when {
-            playingPattern -> Text("Watch the pattern...")
-            error -> Text(
-                "Wrong! Alarm resumed.",
-                color = MaterialTheme.colorScheme.error
+        if (isError) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "Wrong order! Numbers shuffled.",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium
             )
-            else -> Text("Repeat the pattern")
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(40.dp))
 
-        TextButton(
-            onClick = {
-                // user gives up manually
-                onFailure()
-            }
-        ) {
-            Text("Give up")
+        TextButton(onClick = onFailure) {
+            Text("Give up (Resumes Alarm)")
         }
     }
-}
-
-/* ============================================================
-   GENERATOR
-   ============================================================ */
-
-fun generatePattern(length: Int): List<Int> {
-    return List(length) { Random.nextInt(0, 4) }
-}
-
-/* ============================================================
-   PREVIEW
-   ============================================================ */
-
-@Preview(showBackground = true)
-@Composable
-fun PatternMatchPreview() {
-    PatternMatchScreen(
-        onSuccess = {},
-        onFailure = {}
-    )
 }

@@ -3,6 +3,7 @@ package com.smartwake.alarm
 import android.Manifest
 import android.app.AlarmManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.navigation.compose.rememberNavController
 import com.smartwake.alarm.ui.navigation.BottomBar
 import com.smartwake.alarm.ui.navigation.NavGraph
@@ -23,36 +25,24 @@ import com.smartwake.alarm.ui.theme.SmartWakeAlarmTheme
 
 class MainActivity : ComponentActivity() {
 
-    private val notificationPermissionLauncher =
-        registerForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) { }
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        requestNotificationPermissionIfNeeded()
-        requestExactAlarmPermissionIfNeeded()
-        requestIgnoreBatteryOptimizationsIfNeeded()
+        requestRequiredPermissions()
 
         setContent {
-
-            /* ---------- GLOBAL THEME STATE ---------- */
-
             var darkTheme by remember { mutableStateOf(false) }
 
             SmartWakeAlarmTheme(darkTheme = darkTheme) {
-
                 val navController = rememberNavController()
 
                 Scaffold(
-                    bottomBar = {
-                        BottomBar(navController)
-                    }
+                    bottomBar = { BottomBar(navController) }
                 ) { padding ->
-
                     Box(modifier = Modifier.padding(padding)) {
-
                         NavGraph(
                             navController = navController,
                             darkTheme = darkTheme,
@@ -64,51 +54,54 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /* ---------- PERMISSIONS ---------- */
-
-    private fun requestNotificationPermissionIfNeeded() {
+    private fun requestRequiredPermissions() {
+        val permissions = mutableListOf<String>()
+        
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionLauncher.launch(
-                Manifest.permission.POST_NOTIFICATIONS
-            )
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }
+        
+        // 📞 Required for emergency call safety
+        permissions.add(Manifest.permission.READ_PHONE_STATE)
+
+        permissionLauncher.launch(permissions.toTypedArray())
+
+        requestExactAlarmPermissionIfNeeded()
+        requestOverlayPermissionIfNeeded()
+        requestIgnoreBatteryOptimizationsIfNeeded()
     }
 
     private fun requestExactAlarmPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-
-        val prefs = getSharedPreferences("smartwake_prefs", MODE_PRIVATE)
-        if (prefs.getBoolean("exact_alarm_asked", false)) return
-
-        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
-
-        if (!alarmManager.canScheduleExactAlarms()) {
-            try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+            if (!alarmManager.canScheduleExactAlarms()) {
                 val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
                 startActivity(intent)
-            } catch (_: Exception) { }
+            }
         }
+    }
 
-        prefs.edit().putBoolean("exact_alarm_asked", true).apply()
+    private fun requestOverlayPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (!Settings.canDrawOverlays(this)) {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            }
+        }
     }
 
     private fun requestIgnoreBatteryOptimizationsIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-
-        val prefs = getSharedPreferences("smartwake_prefs", MODE_PRIVATE)
-        if (prefs.getBoolean("battery_opt_asked", false)) return
-
-        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
-
-        if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
-            try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+            if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
                 val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                     data = Uri.parse("package:$packageName")
                 }
                 startActivity(intent)
-            } catch (_: Exception) { }
+            }
         }
-
-        prefs.edit().putBoolean("battery_opt_asked", true).apply()
     }
 }

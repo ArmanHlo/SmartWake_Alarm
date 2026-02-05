@@ -11,14 +11,13 @@ object MathQuestionGenerator {
 
     fun generate(): MathQuestion {
 
-        // ✅ generate three 2-digit numbers (10–99)
+        // ✅ generate two 2-digit numbers (10–99)
         val a = Random.nextInt(10, 100)
         val b = Random.nextInt(10, 100)
-        val c = Random.nextInt(10, 100)
 
-        val answer = a + b + c
+        val answer = a + b
 
-        val question = "$a + $b + $c = ?"
+        val question = "$a + $b = ?"
 
         return MathQuestion(
             question = question,
