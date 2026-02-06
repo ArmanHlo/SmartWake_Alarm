@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [AlarmEntity::class],
-    version = 2, // ✅ MUST increase when schema changes
+    version = 3, // ✅ Increased to 3 due to adding snoozeTime, snoozeLimit, and currentSnoozeCount to AlarmEntity
     exportSchema = false
 )
 abstract class AlarmDatabase : RoomDatabase() {

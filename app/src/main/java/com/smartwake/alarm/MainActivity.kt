@@ -2,6 +2,7 @@ package com.smartwake.alarm
 
 import android.Manifest
 import android.app.AlarmManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -10,17 +11,22 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.core.content.ContextCompat
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.navigation.compose.rememberNavController
 import com.smartwake.alarm.ui.navigation.BottomBar
 import com.smartwake.alarm.ui.navigation.NavGraph
+import com.smartwake.alarm.ui.screen.OnboardingScreen
 import com.smartwake.alarm.ui.theme.SmartWakeAlarmTheme
 
 class MainActivity : ComponentActivity() {
@@ -33,21 +39,46 @@ class MainActivity : ComponentActivity() {
 
         requestRequiredPermissions()
 
+        val prefs = getSharedPreferences("smartwake_prefs", Context.MODE_PRIVATE)
+        val isFirstTime = prefs.getBoolean("is_first_time", true)
+
         setContent {
+            var showOnboarding by remember { mutableStateOf(isFirstTime) }
             var darkTheme by remember { mutableStateOf(false) }
 
-            SmartWakeAlarmTheme(darkTheme = darkTheme) {
-                val navController = rememberNavController()
+            // Enable edge-to-edge with dynamic status bar color
+            LaunchedEffect(darkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(
+                        Color.Transparent.toArgb(),
+                        Color.Transparent.toArgb()
+                    ) { darkTheme },
+                    navigationBarStyle = SystemBarStyle.auto(
+                        Color.Transparent.toArgb(),
+                        Color.Transparent.toArgb()
+                    ) { darkTheme }
+                )
+            }
 
-                Scaffold(
-                    bottomBar = { BottomBar(navController) }
-                ) { padding ->
-                    Box(modifier = Modifier.padding(padding)) {
-                        NavGraph(
-                            navController = navController,
-                            darkTheme = darkTheme,
-                            onThemeChange = { darkTheme = it }
-                        )
+            SmartWakeAlarmTheme(darkTheme = darkTheme) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (showOnboarding) {
+                        OnboardingScreen(onFinished = {
+                            prefs.edit().putBoolean("is_first_time", false).apply()
+                            showOnboarding = false
+                        })
+                    } else {
+                        val navController = rememberNavController()
+                        Scaffold(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            bottomBar = { BottomBar(navController) }
+                        ) { padding ->
+                            NavGraph(
+                                navController = navController,
+                                darkTheme = darkTheme,
+                                onThemeChange = { darkTheme = it }
+                            )
+                        }
                     }
                 }
             }
@@ -61,7 +92,6 @@ class MainActivity : ComponentActivity() {
             permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }
         
-        // 📞 Required for emergency call safety
         permissions.add(Manifest.permission.READ_PHONE_STATE)
 
         permissionLauncher.launch(permissions.toTypedArray())

@@ -159,9 +159,19 @@ object AlarmScheduler {
 
     /* ============================================================ */
 
-    fun repeatDaysToText(repeatDays: String?): String {
+    fun repeatDaysToText(repeatDays: String?, hour: Int, minute: Int): String {
 
-        if (repeatDays.isNullOrBlank()) return "Tomorrow"
+        if (repeatDays.isNullOrBlank()) {
+            val now = Calendar.getInstance()
+            val alarmTime = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE, minute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+
+            return if (alarmTime.after(now)) "Today" else "Tomorrow"
+        }
 
         val days = repeatDays
             .split(",")

@@ -2,27 +2,18 @@ package com.smartwake.alarm.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.smartwake.alarm.AlarmChallages.MissionType
 import com.smartwake.alarm.data.AlarmEntity
 import com.smartwake.alarm.data.AlarmRepository
-import com.smartwake.alarm.AlarmChallages.MissionType
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class AlarmViewModel(
-    private val repository: AlarmRepository
-) : ViewModel() {
+class AlarmViewModel(private val repository: AlarmRepository) : ViewModel() {
 
-    /* ---------- STATE ---------- */
-
-    val alarms = repository.getAllAlarms()
-        .stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            emptyList()
-        )
-
-    /* ---------- ADD ---------- */
+    val alarms: StateFlow<List<AlarmEntity>> = repository.getAllAlarms()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun addAlarm(
         hour: Int,
@@ -33,21 +24,17 @@ class AlarmViewModel(
         mission: MissionType
     ) {
         viewModelScope.launch {
-            repository.insert(
-                AlarmEntity(
-                    hour = hour,
-                    minute = minute,
-                    repeatDays = repeatDays,
-                    label = label,
-                    snooze = snooze,
-                    enabled = true,
-                    mission = mission.name
-                )
+            val newAlarm = AlarmEntity(
+                hour = hour,
+                minute = minute,
+                repeatDays = repeatDays,
+                label = label,
+                snooze = snooze,
+                mission = mission.name
             )
+            repository.insert(newAlarm)
         }
     }
-
-    /* ---------- UPDATE ---------- */
 
     fun updateAlarm(alarm: AlarmEntity) {
         viewModelScope.launch {
@@ -55,25 +42,16 @@ class AlarmViewModel(
         }
     }
 
-    /* ---------- TOGGLE ---------- */
-
-    fun toggle(alarm: AlarmEntity, enabled: Boolean) {
-        updateAlarm(alarm.copy(enabled = enabled))
-    }
-
-    /* ---------- DELETE ---------- */
-
     fun deleteAlarm(alarm: AlarmEntity) {
         viewModelScope.launch {
             repository.delete(alarm)
         }
     }
 
-    /* ---------- BONUS: CLEAR ALL ---------- */
-
-    fun clearAll() {
+    fun toggle(alarm: AlarmEntity, enabled: Boolean) {
         viewModelScope.launch {
-            repository.deleteAll()
+            val updated = alarm.copy(enabled = enabled)
+            repository.update(updated)
         }
     }
 }

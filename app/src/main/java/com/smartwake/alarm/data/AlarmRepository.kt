@@ -18,6 +18,9 @@ class AlarmRepository(
     suspend fun getEnabledAlarms(): List<AlarmEntity> =
         alarmDao.getEnabledAlarms()
 
+    suspend fun getAlarmById(id: Int): AlarmEntity? =
+        alarmDao.getAlarmById(id)
+
     /* ============================================================
        INSERT
        ============================================================ */
@@ -70,6 +73,17 @@ class AlarmRepository(
         }
 
         alarmDao.deleteAll()
+    }
+
+    /* ============================================================
+       ONE-TIME DISABLE LOGIC
+       ============================================================ */
+
+    suspend fun disableIfOneTime(alarmId: Int) {
+        val alarm = alarmDao.getAlarmById(alarmId)
+        if (alarm != null && alarm.repeatDays.isNullOrBlank()) {
+            update(alarm.copy(enabled = false))
+        }
     }
 
     /* ============================================================

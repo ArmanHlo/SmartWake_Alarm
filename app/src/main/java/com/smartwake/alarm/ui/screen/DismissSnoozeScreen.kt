@@ -9,16 +9,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -29,17 +34,19 @@ import kotlin.math.roundToInt
 @Composable
 fun DismissSnoozeScreen(
     onDismiss: () -> Unit,
-    onSnooze: () -> Unit
+    onSnooze: () -> Unit,
+    showSnooze: Boolean = true
 ) {
     var dragOffset by remember { mutableFloatStateOf(0f) }
+    var containerWidth by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
     
-    // Pulse animation for the background aura
-    val infiniteTransition = rememberInfiniteTransition(label = "aura")
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val auraScale by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.4f,
+        targetValue = 1.3f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = EaseInOutSine),
+            animation = tween(2500, easing = EaseInOutSine),
             repeatMode = RepeatMode.Reverse
         ),
         label = "auraScale"
@@ -50,21 +57,25 @@ fun DismissSnoozeScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                    colors = listOf(
+                        Color(0xFF0F2027),
+                        Color(0xFF203A43),
+                        Color(0xFF2C5364)
+                    )
                 )
             ),
         contentAlignment = Alignment.Center
     ) {
-        // Animated Background Aura
+        // Animated Glow Aura
         Box(
             modifier = Modifier
-                .size(280.dp)
+                .size(300.dp)
                 .scale(auraScale)
-                .blur(60.dp)
+                .blur(80.dp)
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF03DAC6).copy(alpha = 0.15f),
+                            Color(0xFF00F2FE).copy(alpha = 0.12f),
                             Color.Transparent
                         )
                     ),
@@ -74,74 +85,95 @@ fun DismissSnoozeScreen(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp)
         ) {
-            
-            SmartWakeLogo(size = 140.dp)
+            SmartWakeLogo(size = 130.dp)
 
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(Modifier.height(48.dp))
 
             Text(
                 text = "Wake Up!",
+                style = MaterialTheme.typography.displaySmall,
                 color = Color.White,
-                fontSize = 32.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = 2.sp
+                letterSpacing = 4.sp
             )
 
-            Spacer(modifier = Modifier.height(60.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // Premium Glass Swipe Control
+            Text(
+                text = "Swipe to silence the alarm",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White.copy(alpha = 0.6f),
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(Modifier.height(80.dp))
+
+            // Premium Glass Dual-Action Slider
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.85f)
-                    .height(90.dp)
-                    .clip(RoundedCornerShape(45.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
+                    .fillMaxWidth()
+                    .height(84.dp)
+                    .onGloballyPositioned { containerWidth = it.size.width }
+                    .clip(RoundedCornerShape(42.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
                     .border(
                         1.dp,
                         Brush.horizontalGradient(
-                            listOf(Color.Red.copy(alpha = 0.3f), Color.Transparent, Color.Green.copy(alpha = 0.3f))
+                            listOf(
+                                Color(0xFFFF5F6D).copy(alpha = 0.3f), // Dismiss Red
+                                Color.Transparent,
+                                if (showSnooze) Color(0xFF00F2FE).copy(alpha = 0.3f) else Color.Transparent // Snooze Cyan
+                            )
                         ),
-                        RoundedCornerShape(45.dp)
+                        RoundedCornerShape(42.dp)
                     )
-                    .pointerInput(Unit) {
+                    .pointerInput(showSnooze, containerWidth) {
                         detectHorizontalDragGestures(
                             onDragEnd = {
+                                val maxDragPossible = (containerWidth / 2f) - with(density) { 35.dp.toPx() }
+                                val threshold = maxDragPossible * 0.4f // LOWERED THRESHOLD FOR BETTER RESPONSE
+                                
                                 when {
-                                    dragOffset > 250 -> onSnooze()
-                                    dragOffset < -250 -> onDismiss()
+                                    dragOffset < -threshold -> onDismiss()
+                                    showSnooze && dragOffset > threshold -> onSnooze()
                                 }
                                 dragOffset = 0f
                             },
                             onHorizontalDrag = { _, dragAmount ->
-                                dragOffset += dragAmount
+                                val maxDrag = (containerWidth / 2f) - with(density) { 35.dp.toPx() }
+                                dragOffset = (dragOffset + dragAmount).coerceIn(
+                                    -maxDrag, 
+                                    if (showSnooze) maxDrag else 0f
+                                )
                             }
                         )
                     },
                 contentAlignment = Alignment.Center
             ) {
-                // Background Track Indicators
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 30.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("DISMISS", color = Color.Red.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("◀◀◀", color = Color.Red.copy(alpha = 0.4f), fontSize = 10.sp)
+                        Text("DISMISS", color = Color(0xFFFF5F6D).copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
+                        Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFFFF5F6D).copy(alpha = 0.4f), modifier = Modifier.size(16.dp))
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("SNOOZE", color = Color.Green.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("▶▶▶", color = Color.Green.copy(alpha = 0.4f), fontSize = 10.sp)
+                    
+                    if (showSnooze) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("SNOOZE", color = Color(0xFF00F2FE).copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
+                            Icon(Icons.Default.Snooze, contentDescription = null, tint = Color(0xFF00F2FE).copy(alpha = 0.4f), modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
 
-                // Premium Draggable Knob
                 Surface(
                     modifier = Modifier
-                        .offset { IntOffset((dragOffset / 2).roundToInt(), 0) }
-                        .size(74.dp),
+                        .offset { IntOffset(dragOffset.roundToInt(), 0) }
+                        .size(70.dp),
                     shape = CircleShape,
                     color = Color.White,
                     tonalElevation = 8.dp,
@@ -151,18 +183,21 @@ fun DismissSnoozeScreen(
                         Icon(
                             imageVector = Icons.Default.Alarm,
                             contentDescription = null,
-                            modifier = Modifier.size(32.dp),
-                            tint = Color(0xFF0F172A)
+                            tint = Color(0xFF0F2027),
+                            modifier = Modifier.size(30.dp)
                         )
                         
-                        // Dynamic Glow on Knob
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
                                     Brush.radialGradient(
                                         colors = listOf(
-                                            (if (dragOffset > 0) Color.Green else if (dragOffset < 0) Color.Red else Color.Transparent).copy(alpha = 0.15f),
+                                            when {
+                                                dragOffset < -20f -> Color(0xFFFF5F6D).copy(alpha = 0.3f)
+                                                dragOffset > 20f -> Color(0xFF00F2FE).copy(alpha = 0.3f)
+                                                else -> Color.Transparent
+                                            },
                                             Color.Transparent
                                         )
                                     )
@@ -171,27 +206,22 @@ fun DismissSnoozeScreen(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(40.dp))
-
-            // Premium Shake Info
+            
+            Spacer(modifier = Modifier.height(60.dp))
+            
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White.copy(alpha = 0.03f)
+                shape = RoundedCornerShape(20.dp),
+                color = Color.White.copy(alpha = 0.05f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("✨ ", fontSize = 14.sp)
-                    Text(
-                        text = "PREMIUM: SHAKE TO DISMISS ACTIVE",
-                        color = Color.White.copy(alpha = 0.5f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                }
+                Text(
+                    text = "SWIPE LEFT TO DISMISS" + if (showSnooze) " OR RIGHT TO SNOOZE" else "",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.4f),
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
             }
         }
     }

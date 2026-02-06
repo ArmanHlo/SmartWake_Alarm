@@ -29,7 +29,6 @@ fun ChallengeScreen(
 
     val focusManager = LocalFocusManager.current
 
-    // 🚫 Disable back button (anti-cheat)
     BackHandler(enabled = true) {}
 
     Column(
@@ -120,7 +119,6 @@ fun ChallengeScreen(
     }
 }
 
-/* ---------------- PREVIEW ---------------- */
 
 @Preview(showBackground = true)
 @Composable

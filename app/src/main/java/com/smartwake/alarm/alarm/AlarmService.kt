@@ -26,9 +26,12 @@ class AlarmService : Service() {
         const val ACTION_PAUSE = "PAUSE_ALARM"
         const val ACTION_RESUME = "RESUME_ALARM"
         const val ACTION_MARK_STARTED = "MARK_STARTED"
+        const val ACTION_IS_SNOOZED = "IS_SNOOZED"
 
         const val EXTRA_MISSION = "extra_mission"
         const val EXTRA_IS_STARTED = "extra_is_started"
+        const val EXTRA_ALARM_ID = "ALARM_ID"
+        const val EXTRA_SNOOZE_UNTIL = "extra_snooze_until"
         private const val TAG = "AlarmService"
     }
 
@@ -40,6 +43,9 @@ class AlarmService : Service() {
     
     private var currentMission: MissionType = MissionType.NONE
     private var isMissionStarted: Boolean = false
+    private var isSnoozed: Boolean = false
+    private var snoozeUntil: Long = 0L
+    private var alarmId: Int = -1
     private var fadeHandler = Handler(Looper.getMainLooper())
 
     private val handler = Handler(Looper.getMainLooper())
@@ -73,6 +79,10 @@ class AlarmService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val missionName = intent?.getStringExtra(EXTRA_MISSION) ?: currentMission.name
         currentMission = MissionType.valueOf(missionName)
+        
+        if (intent?.hasExtra(EXTRA_ALARM_ID) == true) {
+            alarmId = intent.getIntExtra(EXTRA_ALARM_ID, -1)
+        }
 
         when (intent?.action) {
             ACTION_STOP -> {
@@ -84,11 +94,19 @@ class AlarmService : Service() {
                 return START_STICKY
             }
             ACTION_RESUME -> {
+                isSnoozed = false
+                snoozeUntil = 0L
                 resumeAlarm()
                 return START_STICKY
             }
             ACTION_MARK_STARTED -> {
                 isMissionStarted = true
+                return START_STICKY
+            }
+            ACTION_IS_SNOOZED -> {
+                isSnoozed = true
+                snoozeUntil = intent.getLongExtra(EXTRA_SNOOZE_UNTIL, 0L)
+                pauseAlarm()
                 return START_STICKY
             }
         }
@@ -100,6 +118,8 @@ class AlarmService : Service() {
     }
 
     private fun shouldRelaunch(): Boolean {
+        if (isSnoozed) return false
+
         val hasPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
         if (hasPermission) {
             val callState = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -110,13 +130,14 @@ class AlarmService : Service() {
             }
             if (callState != TelephonyManager.CALL_STATE_IDLE) return false
         }
-        return currentMission != MissionType.NONE
+        return true
     }
 
     private fun relaunchActivity() {
         val intent = Intent(this, AlarmActivity::class.java).apply {
             putExtra(EXTRA_MISSION, currentMission.name)
             putExtra(EXTRA_IS_STARTED, isMissionStarted)
+            putExtra("ALARM_ID", alarmId)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         startActivity(intent)
@@ -169,7 +190,7 @@ class AlarmService : Service() {
 
     private fun startFadeIn() {
         var currentVol = 0.1f
-        val interval = 2000L // every 2 seconds
+        val interval = 2000L
         
         val fadeRunnable = object : Runnable {
             override fun run() {
@@ -205,6 +226,7 @@ class AlarmService : Service() {
         val intent = Intent(this, AlarmActivity::class.java).apply {
             putExtra(EXTRA_MISSION, mission.name)
             putExtra(EXTRA_IS_STARTED, isMissionStarted)
+            putExtra("ALARM_ID", alarmId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         

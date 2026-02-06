@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 fun AddAlarmScreen(
     alarm: AlarmEntity? = null,
     onCancel: () -> Unit,
-    onSave: (Int, Int, String, String, Boolean, MissionType) -> Unit
+    onSave: (Int, Int, String, String, Boolean, Int, Int, MissionType) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("smartwake_prefs", Context.MODE_PRIVATE)
@@ -54,7 +54,8 @@ fun AddAlarmScreen(
 
     var label by remember(alarm?.id) { mutableStateOf(alarm?.label ?: "") }
     var snoozeEnabled by remember(alarm?.id) { mutableStateOf(alarm?.snooze ?: true) }
-    var snoozeMinutes by remember(alarm?.id) { mutableStateOf(5) }
+    var snoozeMinutes by remember(alarm?.id) { mutableStateOf(alarm?.snoozeTime ?: 5) }
+    var snoozeLimit by remember(alarm?.id) { mutableStateOf(alarm?.snoozeLimit ?: 3) }
 
     var mission by remember(alarm?.id) {
         mutableStateOf(alarm?.mission?.let { try { MissionType.valueOf(it) } catch(e:Exception) { MissionType.NONE } } ?: MissionType.NONE)
@@ -74,7 +75,6 @@ fun AddAlarmScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
         ) {
-            // --- 🏆 PREMIUM TOP BAR ---
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -92,7 +92,7 @@ fun AddAlarmScreen(
                 )
                 Button(
                     onClick = {
-                        onSave(hour24, minute, selectedDays.sorted().joinToString(","), label, snoozeEnabled, mission)
+                        onSave(hour24, minute, selectedDays.sorted().joinToString(","), label, snoozeEnabled, snoozeMinutes, snoozeLimit, mission)
                     },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
@@ -106,7 +106,6 @@ fun AddAlarmScreen(
                 modifier = Modifier.weight(1f).padding(horizontal = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                // --- 🕒 PREMIUM TIME PICKER ---
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -120,7 +119,6 @@ fun AddAlarmScreen(
                                 .height(220.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            // Center Highlight Overlay
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth(0.85f)
@@ -131,36 +129,52 @@ fun AddAlarmScreen(
                             ) { }
 
                             Row(
-                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (is24HourPref) {
-                                    LoopWheel(0..23, hour24, "%02d") { hour24 = it }
-                                } else {
-                                    LoopWheel(1..12, displayHour12) { selected12h ->
-                                        displayHour12 = selected12h
-                                        hour24 = when {
-                                            isAm && selected12h == 12 -> 0
-                                            !isAm && selected12h == 12 -> 12
-                                            isAm -> selected12h
-                                            else -> selected12h + 12
+                                if (!is24HourPref) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    if (is24HourPref) {
+                                        LoopWheel(0..23, hour24, "%02d") { hour24 = it }
+                                    } else {
+                                        LoopWheel(1..12, displayHour12) { selected12h ->
+                                            displayHour12 = selected12h
+                                            hour24 = when {
+                                                isAm && selected12h == 12 -> 0
+                                                !isAm && selected12h == 12 -> 12
+                                                isAm -> selected12h
+                                                else -> selected12h + 12
+                                            }
                                         }
                                     }
+                                    
+                                    Text(":", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 12.dp), fontWeight = FontWeight.Light)
+                                    
+                                    LoopWheel(0..59, minute, "%02d") { minute = it }
                                 }
                                 
-                                Text(":", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 12.dp), fontWeight = FontWeight.Light)
-                                
-                                LoopWheel(0..59, minute, "%02d") { minute = it }
-                                
                                 if (!is24HourPref) {
-                                    Spacer(Modifier.width(20.dp))
-                                    AmPmWheelPremium(isAm) { am ->
-                                        isAm = am
-                                        hour24 = when {
-                                            am && displayHour12 == 12 -> 0
-                                            !am && displayHour12 == 12 -> 12
-                                            am -> displayHour12
-                                            else -> displayHour12 + 12
+                                    Box(
+                                        modifier = Modifier.weight(1f),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Row {
+                                            Spacer(Modifier.width(20.dp))
+                                            AmPmWheelPremium(isAm) { am ->
+                                                isAm = am
+                                                hour24 = when {
+                                                    am && displayHour12 == 12 -> 0
+                                                    !am && displayHour12 == 12 -> 12
+                                                    am -> displayHour12
+                                                    else -> displayHour12 + 12
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -190,7 +204,7 @@ fun AddAlarmScreen(
                     }
                 }
 
-                item { SnoozeRowPremium(snoozeEnabled, snoozeMinutes) { e, m -> snoozeEnabled = e; snoozeMinutes = m } }
+                item { SnoozeRowPremium(snoozeEnabled, snoozeMinutes, snoozeLimit) { e, m, l -> snoozeEnabled = e; snoozeMinutes = m; snoozeLimit = l } }
                 
                 item { 
                     MissionRowPremium(
@@ -252,7 +266,7 @@ fun LoopWheel(range: IntRange, value: Int, format: String = "%d", onChange: (Int
                     .padding(vertical = 12.dp)
                     .clickable {
                         onChange(item)
-                        scope.launch { state.animateScrollToItem(i - 1) }
+                        scope.launch { state.animateScrollToItem(i) }
                     }
             )
         }
@@ -266,24 +280,26 @@ fun AmPmWheelPremium(isAm: Boolean, onChange: (Boolean) -> Unit) {
         color = MaterialTheme.colorScheme.surfaceColorAtElevation(4.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(4.dp)) {
-            listOf(true, false).forEach { am ->
-                val label = if (am) "AM" else "PM"
-                val selected = isAm == am
-                Surface(
-                    modifier = Modifier
-                        .size(width = 56.dp, height = 40.dp)
-                        .clickable { onChange(am) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.Black else FontWeight.Bold,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+        Box(modifier = Modifier.height(88.dp), contentAlignment = Alignment.Center) {
+            Column(modifier = Modifier.padding(4.dp)) {
+                listOf(true, false).forEach { am ->
+                    val label = if (am) "AM" else "PM"
+                    val selected = isAm == am
+                    Surface(
+                        modifier = Modifier
+                            .size(width = 56.dp, height = 40.dp)
+                            .clickable { onChange(am) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selected) FontWeight.Black else FontWeight.Bold,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -328,8 +344,8 @@ fun RepeatDaysRowPremium(selected: SnapshotStateList<Int>) {
 }
 
 @Composable
-fun SnoozeRowPremium(enabled: Boolean, minutes: Int, onChange: (Boolean, Int) -> Unit) {
-    PremiumInputRow(label = "Snooze") {
+fun SnoozeRowPremium(enabled: Boolean, minutes: Int, limit: Int, onChange: (Boolean, Int, Int) -> Unit) {
+    PremiumInputRow(label = "Snooze Settings") {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
@@ -343,23 +359,48 @@ fun SnoozeRowPremium(enabled: Boolean, minutes: Int, onChange: (Boolean, Int) ->
                     }
                     Switch(
                         checked = enabled, 
-                        onCheckedChange = { onChange(it, minutes) },
+                        onCheckedChange = { onChange(it, minutes, limit) },
                         colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary)
                     )
                 }
+                
                 if (enabled) {
                     HorizontalDivider(Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    
+                    Text("Snooze Interval", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(5, 10, 15, 30).forEach { min ->
                             val selected = minutes == min
                             Surface(
-                                modifier = Modifier.weight(1f).height(44.dp).clickable { onChange(true, min) },
-                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(40.dp).clickable { onChange(true, min, limit) },
+                                shape = RoundedCornerShape(10.dp),
                                 color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                 border = if (!selected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text("${min}m", style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.Black else FontWeight.Bold)
+                                    Text("${min}m", style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Black else FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    
+                    Text("Snooze Limit", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(3, 5, 10, 0).forEach { lim ->
+                            val selected = limit == lim
+                            val label = if (lim == 0) "No Limit" else "$lim times"
+                            Surface(
+                                modifier = Modifier.weight(1f).height(40.dp).clickable { onChange(true, minutes, lim) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                border = if (!selected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.Black else FontWeight.Bold, textAlign = TextAlign.Center)
                                 }
                             }
                         }
@@ -374,8 +415,6 @@ fun SnoozeRowPremium(enabled: Boolean, minutes: Int, onChange: (Boolean, Int) ->
 fun MissionRowPremium(selected: MissionType, onPreview: (MissionType) -> Unit, onChange: (MissionType) -> Unit) {
     val configuration = LocalConfiguration.current
     val screenWidth = configuration.screenWidthDp.dp
-    // Adjusting card width to ensure the next card is partially visible
-    // Screen width - 48dp (padding) - 16dp (gap) / 2.2 approximately
     val cardWidth = (screenWidth - 64.dp) / 2.2f 
 
     PremiumInputRow(label = "Wake Up Mission") {

@@ -2,26 +2,40 @@ package com.smartwake.alarm.ui.screen
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartwake.alarm.ui.components.SmartWakeLogo
+import kotlin.math.roundToInt
 
 @Composable
 fun StartChallengeScreen(
-    onStart: () -> Unit
+    onStart: () -> Unit,
+    onSnooze: () -> Unit,
+    showSnooze: Boolean = true
 ) {
-    // 🎇 Pulse animation for the primary button
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var containerWidth by remember { mutableIntStateOf(0) }
+
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val scale by infiniteTransition.animateFloat(
         initialValue = 1f,
@@ -76,7 +90,7 @@ fun StartChallengeScreen(
                 lineHeight = 26.sp
             )
 
-            Spacer(Modifier.height(80.dp))
+            Spacer(Modifier.height(60.dp))
 
             Button(
                 onClick = onStart,
@@ -99,7 +113,67 @@ fun StartChallengeScreen(
                 )
             }
             
-            Spacer(Modifier.height(32.dp))
+            if (showSnooze) {
+                Spacer(Modifier.height(48.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .onGloballyPositioned { containerWidth = it.size.width }
+                        .clip(RoundedCornerShape(36.dp))
+                        .background(Color.White.copy(alpha = 0.1f))
+                        .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(36.dp))
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    if (dragOffset > containerWidth * 0.6f) {
+                                        onSnooze()
+                                    }
+                                    dragOffset = 0f
+                                },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    val maxDrag = (containerWidth - 180f).coerceAtLeast(0f) 
+                                    dragOffset = (dragOffset + dragAmount).coerceIn(0f, maxDrag)
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = "Swipe to Snooze",
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White.copy(alpha = 0.5f),
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Surface(
+                        modifier = Modifier
+                            .offset { IntOffset(dragOffset.roundToInt(), 0) }
+                            .padding(6.dp)
+                            .size(60.dp),
+                        shape = CircleShape,
+                        color = Color.White,
+                        tonalElevation = 8.dp,
+                        shadowElevation = 8.dp
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Alarm,
+                                contentDescription = null,
+                                tint = Color(0xFF0F2027),
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                }
+                
+                Spacer(Modifier.height(32.dp))
+            } else {
+                Spacer(Modifier.height(60.dp))
+            }
             
             Text(
                 text = "Progress: 0 / 3 Questions",

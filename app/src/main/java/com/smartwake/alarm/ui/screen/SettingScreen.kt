@@ -37,7 +37,6 @@ fun SettingScreen(
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
 
-    /* ---------- STATE ---------- */
     var vibration by remember { mutableStateOf(prefs.getBoolean("vibration", true)) }
     var format24h by remember { mutableStateOf(prefs.getBoolean("format24h", false)) }
     var fadeIn by remember { mutableStateOf(prefs.getBoolean("fadein", false)) }
@@ -47,11 +46,9 @@ fun SettingScreen(
     var ringtoneUri by remember {
         mutableStateOf(prefs.getString("ringtone", Settings.System.DEFAULT_ALARM_ALERT_URI.toString()) ?: "")
     }
-    var defaultSnooze by remember { mutableStateOf(prefs.getFloat("snooze", 5f)) }
 
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
 
-    // Cleanup player on dispose
     DisposableEffect(Unit) {
         onDispose {
             player?.release()
@@ -185,7 +182,7 @@ fun SettingScreen(
                 )
             }
 
-            item { SectionHeader("Sound & Snooze") }
+            item { SectionHeader("Sound") }
             item {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -225,33 +222,13 @@ fun SettingScreen(
                 )
             }
 
-            item {
-                Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Snooze, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(12.dp))
-                        Text("Default Snooze: ${defaultSnooze.toInt()} min", style = MaterialTheme.typography.bodyLarge)
-                    }
-                    Slider(
-                        value = defaultSnooze,
-                        onValueChange = {
-                            defaultSnooze = it
-                            prefs.edit().putFloat("snooze", it).apply()
-                        },
-                        valueRange = 1f..30f,
-                        steps = 29,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-                }
-            }
-
             item { SectionHeader("Application") }
             item {
                 PreferenceClickable(
                     title = "Current Profile",
                     subtitle = profile,
                     icon = Icons.Default.Person,
-                    onClick = { /* Could show profile selector dialog */ }
+                    onClick = { }
                 )
             }
             item {

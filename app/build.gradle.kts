@@ -5,6 +5,7 @@ plugins {
 
     // 🔥 REQUIRED for Room (THIS WAS MISSING)
     id("org.jetbrains.kotlin.kapt")
+    id("org.jetbrains.kotlin.plugin.parcelize")
 }
 
 android {

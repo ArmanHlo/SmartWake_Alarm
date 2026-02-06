@@ -19,20 +19,15 @@ fun NavGraph(
         navController = navController,
         startDestination = BottomNavItem.Alarm.route
     ) {
-
         composable(BottomNavItem.Alarm.route) {
             AlarmScreen()
         }
-
-        // ✅ FIXED TIMER ROUTE
         composable(BottomNavItem.Timer.route) { backStackEntry ->
             TimerScreen(backStackEntry = backStackEntry)
         }
-
         composable(BottomNavItem.Stopwatch.route) {
             StopwatchScreen()
         }
-
         composable(BottomNavItem.Setting.route) {
             SettingScreen(
                 darkTheme = darkTheme,
