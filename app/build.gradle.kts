@@ -3,7 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 
-    // 🔥 REQUIRED for Room (THIS WAS MISSING)
     id("org.jetbrains.kotlin.kapt")
     id("org.jetbrains.kotlin.plugin.parcelize")
 }
@@ -24,7 +23,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -46,7 +46,6 @@ android {
     }
 }
 
-/* 🔥 REQUIRED for Room + KAPT */
 kapt {
     correctErrorTypes = true
 }
@@ -76,7 +75,6 @@ dependencies {
     implementation(libs.androidx.compose.runtime.saveable)
     kapt(libs.androidx.room.compiler.v270alpha01)
 
-    // 🔥 THIS GENERATES AlarmDatabase_Impl
     kapt(libs.androidx.room.compiler)
 
     /* ---------- TEST ---------- */
