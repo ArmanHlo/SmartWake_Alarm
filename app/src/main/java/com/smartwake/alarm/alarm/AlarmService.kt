@@ -118,7 +118,7 @@ class AlarmService : Service() {
     }
 
     private fun shouldRelaunch(): Boolean {
-        if (isSnoozed) return false
+        if (currentMission == MissionType.NONE) return false
 
         val hasPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
         if (hasPermission) {
@@ -138,6 +138,9 @@ class AlarmService : Service() {
             putExtra(EXTRA_MISSION, currentMission.name)
             putExtra(EXTRA_IS_STARTED, isMissionStarted)
             putExtra("ALARM_ID", alarmId)
+            if (isSnoozed) {
+                putExtra(EXTRA_SNOOZE_UNTIL, snoozeUntil)
+            }
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         startActivity(intent)
@@ -227,6 +230,9 @@ class AlarmService : Service() {
             putExtra(EXTRA_MISSION, mission.name)
             putExtra(EXTRA_IS_STARTED, isMissionStarted)
             putExtra("ALARM_ID", alarmId)
+            if (isSnoozed) {
+                putExtra(EXTRA_SNOOZE_UNTIL, snoozeUntil)
+            }
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         

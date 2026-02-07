@@ -1,13 +1,9 @@
 package com.smartwake.alarm.AlarmChallages
 
-import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -16,15 +12,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun MathChallengeScreen(
@@ -63,7 +55,6 @@ fun MathChallengeScreen(
                 .verticalScroll(scrollState)
                 .padding(vertical = 24.dp)
         ) {
-            // --- Premium Header ---
             Text(
                 text = "SOLVE TO DISMISS",
                 style = MaterialTheme.typography.labelLarge,
@@ -74,7 +65,6 @@ fun MathChallengeScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // --- Question Card (Glassmorphic) ---
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -111,7 +101,6 @@ fun MathChallengeScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // --- Custom Premium Numpad ---
             val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "DEL")
             
             Column(
@@ -133,8 +122,7 @@ fun MathChallengeScreen(
                                             "DEL" -> if (userAnswer.isNotEmpty()) userAnswer = userAnswer.dropLast(1)
                                             else -> if (userAnswer.length < 5) userAnswer += key
                                         }
-                                        
-                                        // Auto-check for correct answer
+
                                         if (userAnswer.isNotEmpty() && userAnswer.toIntOrNull() == question.answer) {
                                             onSuccess()
                                         } else if (userAnswer.length >= question.answer.toString().length && userAnswer.toIntOrNull() != question.answer) {

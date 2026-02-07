@@ -8,9 +8,6 @@ class AlarmRepository(
     private val alarmDao: AlarmDao
 ) {
 
-    /* ============================================================
-       READ
-       ============================================================ */
 
     fun getAllAlarms(): Flow<List<AlarmEntity>> =
         alarmDao.getAllAlarms()
@@ -21,9 +18,6 @@ class AlarmRepository(
     suspend fun getAlarmById(id: Int): AlarmEntity? =
         alarmDao.getAlarmById(id)
 
-    /* ============================================================
-       INSERT
-       ============================================================ */
 
     suspend fun insert(alarm: AlarmEntity): Long {
 
@@ -35,9 +29,6 @@ class AlarmRepository(
         return id
     }
 
-    /* ============================================================
-       UPDATE
-       ============================================================ */
 
     suspend fun update(alarm: AlarmEntity) {
 
@@ -50,9 +41,6 @@ class AlarmRepository(
         }
     }
 
-    /* ============================================================
-       DELETE ONE
-       ============================================================ */
 
     suspend fun delete(alarm: AlarmEntity) {
 
@@ -60,9 +48,6 @@ class AlarmRepository(
         cancelAlarm(alarm.id)
     }
 
-    /* ============================================================
-       DELETE ALL
-       ============================================================ */
 
     suspend fun deleteAll() {
 
@@ -74,11 +59,6 @@ class AlarmRepository(
 
         alarmDao.deleteAll()
     }
-
-    /* ============================================================
-       ONE-TIME DISABLE LOGIC
-       ============================================================ */
-
     suspend fun disableIfOneTime(alarmId: Int) {
         val alarm = alarmDao.getAlarmById(alarmId)
         if (alarm != null && alarm.repeatDays.isNullOrBlank()) {
@@ -86,9 +66,6 @@ class AlarmRepository(
         }
     }
 
-    /* ============================================================
-       INTERNAL HELPERS
-       ============================================================ */
 
     private fun scheduleIfEnabled(alarm: AlarmEntity) {
 
@@ -116,9 +93,6 @@ class AlarmRepository(
         )
     }
 
-    /* ============================================================
-       SAFE ENUM PARSER
-       ============================================================ */
 
     private fun parseMission(value: String): MissionType =
         runCatching { MissionType.valueOf(value) }

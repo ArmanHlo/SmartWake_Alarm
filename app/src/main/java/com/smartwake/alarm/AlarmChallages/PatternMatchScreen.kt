@@ -85,7 +85,6 @@ fun PatternMatchScreen(
 
             Spacer(Modifier.height(32.dp))
 
-            // --- Premium Grid ---
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -134,7 +133,6 @@ fun PatternMatchScreen(
 
             Spacer(Modifier.height(32.dp))
 
-            // --- Progress Dots ---
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically

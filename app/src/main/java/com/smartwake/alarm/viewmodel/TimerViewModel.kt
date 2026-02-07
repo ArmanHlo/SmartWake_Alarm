@@ -1,16 +1,17 @@
 package com.smartwake.alarm.viewmodel
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.lifecycle.AndroidViewModel
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import com.smartwake.alarm.TimerService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-class TimerViewModel : ViewModel() {
-
-    private var timerJob: Job? = null
+class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _totalSeconds = MutableStateFlow(60)
     val totalSeconds: StateFlow<Int> = _totalSeconds
@@ -21,36 +22,50 @@ class TimerViewModel : ViewModel() {
     private val _running = MutableStateFlow(false)
     val running: StateFlow<Boolean> = _running
 
-    fun start() {
-        if (_running.value) return
-
-        _running.value = true
-        timerJob?.cancel()
-
-        timerJob = viewModelScope.launch {
-            while (_remainingSeconds.value > 0) {
-                delay(1000)
-                _remainingSeconds.value--
+    private val timerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val remainingMillis = intent?.getLongExtra(TimerService.TIME_EXTRA, 0L) ?: 0L
+            _remainingSeconds.value = (remainingMillis / 1000).toInt()
+            if (_remainingSeconds.value == 0) {
+                _running.value = false
             }
-            _running.value = false
         }
     }
 
+    init {
+        LocalBroadcastManager.getInstance(application).registerReceiver(
+            timerReceiver,
+            IntentFilter(TimerService.TIMER_UPDATE)
+        )
+    }
+
+    fun start() {
+        if (_running.value) return
+        _running.value = true
+        val intent = Intent(getApplication(), TimerService::class.java).apply {
+            putExtra(TimerService.TIME_EXTRA, _remainingSeconds.value * 1000L)
+        }
+        getApplication<Application>().startService(intent)
+    }
+
     fun pause() {
-        timerJob?.cancel()
         _running.value = false
+        getApplication<Application>().stopService(Intent(getApplication(), TimerService::class.java))
     }
 
     fun reset() {
-        timerJob?.cancel()
+        pause()
         _remainingSeconds.value = _totalSeconds.value
-        _running.value = false
     }
 
     fun setTime(seconds: Int) {
-        timerJob?.cancel()
+        pause()
         _totalSeconds.value = seconds
         _remainingSeconds.value = seconds
-        _running.value = false
+    }
+
+    override fun onCleared() {
+        LocalBroadcastManager.getInstance(getApplication()).unregisterReceiver(timerReceiver)
+        super.onCleared()
     }
 }

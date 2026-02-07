@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [AlarmEntity::class],
-    version = 3, // ✅ Increased to 3 due to adding snoozeTime, snoozeLimit, and currentSnoozeCount to AlarmEntity
+    version = 3,
     exportSchema = false
 )
 abstract class AlarmDatabase : RoomDatabase() {
@@ -19,7 +19,6 @@ abstract class AlarmDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AlarmDatabase? = null
 
-        // app-wide safe context
         lateinit var appContext: Context
             private set
 
@@ -34,7 +33,6 @@ abstract class AlarmDatabase : RoomDatabase() {
                     AlarmDatabase::class.java,
                     "alarm_db"
                 )
-                    // 🔥 wipes old schema automatically
                     .fallbackToDestructiveMigration()
                     .build()
 

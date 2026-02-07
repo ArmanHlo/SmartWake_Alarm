@@ -41,7 +41,7 @@ fun GlassCard(
     }
 }
 
-// Updated GlassCard with correct content slot
+
 @Composable
 fun PremiumCard(
     modifier: Modifier = Modifier,

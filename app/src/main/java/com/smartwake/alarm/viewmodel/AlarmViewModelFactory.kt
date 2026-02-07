@@ -10,14 +10,12 @@ class AlarmViewModelFactory(
     context: Context
 ) : ViewModelProvider.Factory {
 
-    // Always hold application context only
     private val appContext = context.applicationContext
 
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
 
         if (modelClass.isAssignableFrom(AlarmViewModel::class.java)) {
 
-            // Initialize database singleton
             val database = AlarmDatabase.getDatabase(appContext)
 
             val repository = AlarmRepository(

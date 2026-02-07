@@ -15,7 +15,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -66,7 +65,6 @@ fun DismissSnoozeScreen(
             ),
         contentAlignment = Alignment.Center
     ) {
-        // Animated Glow Aura
         Box(
             modifier = Modifier
                 .size(300.dp)
@@ -85,8 +83,10 @@ fun DismissSnoozeScreen(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = 40.dp)
         ) {
+            Spacer(Modifier.height(80.dp))
+            
             SmartWakeLogo(size = 130.dp)
 
             Spacer(Modifier.height(48.dp))
@@ -102,15 +102,15 @@ fun DismissSnoozeScreen(
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = "Swipe to silence the alarm",
+                text = if (showSnooze) "Swipe Left to Dismiss or Right to Snooze" else "Swipe Left to Dismiss",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White.copy(alpha = 0.6f),
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
 
-            Spacer(Modifier.height(80.dp))
+            Spacer(Modifier.weight(1f))
 
-            // Premium Glass Dual-Action Slider
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -133,7 +133,7 @@ fun DismissSnoozeScreen(
                         detectHorizontalDragGestures(
                             onDragEnd = {
                                 val maxDragPossible = (containerWidth / 2f) - with(density) { 35.dp.toPx() }
-                                val threshold = maxDragPossible * 0.4f // LOWERED THRESHOLD FOR BETTER RESPONSE
+                                val threshold = maxDragPossible * 0.4f
                                 
                                 when {
                                     dragOffset < -threshold -> onDismiss()
@@ -186,28 +186,11 @@ fun DismissSnoozeScreen(
                             tint = Color(0xFF0F2027),
                             modifier = Modifier.size(30.dp)
                         )
-                        
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.radialGradient(
-                                        colors = listOf(
-                                            when {
-                                                dragOffset < -20f -> Color(0xFFFF5F6D).copy(alpha = 0.3f)
-                                                dragOffset > 20f -> Color(0xFF00F2FE).copy(alpha = 0.3f)
-                                                else -> Color.Transparent
-                                            },
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
-                        )
                     }
                 }
             }
             
-            Spacer(modifier = Modifier.height(60.dp))
+            Spacer(modifier = Modifier.height(32.dp))
             
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -215,7 +198,7 @@ fun DismissSnoozeScreen(
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
             ) {
                 Text(
-                    text = "SWIPE LEFT TO DISMISS" + if (showSnooze) " OR RIGHT TO SNOOZE" else "",
+                    text = "PREMIUM PROTECTION ACTIVE",
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.4f),
@@ -223,6 +206,7 @@ fun DismissSnoozeScreen(
                     letterSpacing = 1.sp
                 )
             }
+            Spacer(Modifier.height(60.dp))
         }
     }
 }

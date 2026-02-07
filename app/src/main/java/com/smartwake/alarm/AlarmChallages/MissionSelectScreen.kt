@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
-/* ---------------- SCREEN ---------------- */
 
 @Composable
 fun MissionSelectScreen(
@@ -31,7 +30,6 @@ fun MissionSelectScreen(
     }
 }
 
-/* ---------------- CARD ---------------- */
 
 @Composable
 fun MissionCard(
@@ -63,8 +61,6 @@ fun MissionCard(
     }
 }
 
-/* ---------------- TEXT HELPERS ---------------- */
-
 fun missionTitle(m: MissionType) = when (m) {
     MissionType.MEMORY -> "🧠 Memory Challenge"
     MissionType.PATTERN -> "🎨 Pattern Match"
@@ -80,8 +76,6 @@ fun missionDescription(m: MissionType) = when (m) {
     MissionType.MATH -> "Solve math problems to wake up"
     MissionType.NONE -> "Disable alarm instantly"
 }
-
-/* ---------------- PREVIEW ---------------- */
 
 @Preview(showBackground = true)
 @Composable

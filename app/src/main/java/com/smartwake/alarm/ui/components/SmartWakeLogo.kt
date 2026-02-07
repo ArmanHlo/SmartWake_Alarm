@@ -28,7 +28,7 @@ fun SmartWakeLogo(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
-        // Outer Glow / Ring
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -53,7 +53,6 @@ fun SmartWakeLogo(
             )
         }
 
-        // Icon and Text
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -79,8 +78,7 @@ fun SmartWakeLogo(
                 letterSpacing = 1.sp
             )
         }
-        
-        // Premium Badge
+
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomEnd)

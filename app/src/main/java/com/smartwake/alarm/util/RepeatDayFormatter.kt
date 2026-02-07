@@ -40,7 +40,6 @@ object RepeatDayFormatter {
             return "Mon, Tue, Wed, Thu, Fri"
         }
 
-        // Weekend shortcut
         if (days == listOf(Calendar.SATURDAY, Calendar.SUNDAY)) {
             return "Sun, Sat"
         }

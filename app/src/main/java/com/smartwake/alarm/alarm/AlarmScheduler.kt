@@ -16,7 +16,6 @@ object AlarmScheduler {
     private const val TAG = "AlarmScheduler"
     private const val ALARM_ACTION = "SMARTWAKE_ALARM_TRIGGER"
 
-    /* ============================================================ */
 
     fun schedule(
         context: Context,
@@ -84,7 +83,6 @@ object AlarmScheduler {
         }
     }
 
-    /* ============================================================ */
 
     fun cancel(context: Context, alarmId: Int) {
 
@@ -107,8 +105,6 @@ object AlarmScheduler {
 
         Log.d(TAG, "🛑 Cancelled alarm id=$alarmId")
     }
-
-    /* ============================================================ */
 
     fun calculateNextTriggerTime(
         hour: Int,
@@ -157,7 +153,6 @@ object AlarmScheduler {
         return base.timeInMillis
     }
 
-    /* ============================================================ */
 
     fun repeatDaysToText(repeatDays: String?, hour: Int, minute: Int): String {
 

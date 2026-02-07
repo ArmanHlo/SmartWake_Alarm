@@ -87,7 +87,6 @@ fun MemoryChallengeScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // --- Number Card ---
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -157,7 +156,6 @@ fun MemoryChallengeScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // --- Keypad ---
             if (!isMemorizing) {
                 val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "X", "0", "DEL")
                 Column(

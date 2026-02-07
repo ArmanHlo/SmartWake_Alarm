@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -46,7 +45,6 @@ class MainActivity : ComponentActivity() {
             var showOnboarding by remember { mutableStateOf(isFirstTime) }
             var darkTheme by remember { mutableStateOf(false) }
 
-            // Enable edge-to-edge with dynamic status bar color
             LaunchedEffect(darkTheme) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(

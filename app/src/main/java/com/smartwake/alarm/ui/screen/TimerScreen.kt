@@ -1,10 +1,7 @@
 package com.smartwake.alarm.ui.screen
 
 import android.annotation.SuppressLint
-import android.content.Context
-import android.media.MediaPlayer
-import android.os.VibrationEffect
-import android.os.Vibrator
+import android.content.Intent
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -29,7 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.smartwake.alarm.R
+import com.smartwake.alarm.TimerService
 import com.smartwake.alarm.viewmodel.TimerViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -46,44 +43,20 @@ fun TimerScreen(backStackEntry: NavBackStackEntry) {
     val totalSeconds by timerViewModel.totalSeconds.collectAsState()
     val running by timerViewModel.running.collectAsState()
 
-    var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
-    var alarmRinging by remember { mutableStateOf(false) }
     var showCustomDialog by remember { mutableStateOf(false) }
+    val alarmRinging = remainingSeconds == 0 && totalSeconds > 0
 
     val backgroundStrokeWidth = with(LocalDensity.current) { 8.dp.toPx() }
     val progressStrokeWidth = with(LocalDensity.current) { 12.dp.toPx() }
     val primaryColor = MaterialTheme.colorScheme.primary
     val primaryColorTransparent = primaryColor.copy(alpha = 0.1f)
 
-    DisposableEffect(Unit) {
-        onDispose {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-            mediaPlayer = null
-        }
-    }
-
-    LaunchedEffect(remainingSeconds) {
-        if (remainingSeconds == 0 && totalSeconds > 0 && !alarmRinging) {
-            alarmRinging = true
-            mediaPlayer = MediaPlayer.create(context, R.raw.alarm_sound).apply {
-                isLooping = true
-                start()
-            }
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            if (vibrator.hasVibrator()) {
-                vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 500), 0))
-            }
-        }
-    }
-
     fun stopAlarm() {
-        mediaPlayer?.stop()
-        mediaPlayer?.release()
-        mediaPlayer = null
-        val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        vibrator.cancel()
-        alarmRinging = false
+        val intent = Intent(context, TimerService::class.java).apply {
+            action = TimerService.ACTION_STOP_ALARM_SOUND
+        }
+        context.startService(intent)
+        timerViewModel.reset()
     }
 
     val progress = if (totalSeconds > 0) remainingSeconds.toFloat() / totalSeconds else 0f
@@ -97,12 +70,10 @@ fun TimerScreen(backStackEntry: NavBackStackEntry) {
     ) {
         Spacer(Modifier.height(40.dp))
 
-        // --- ⏲️ PREMIUM CIRCULAR TIMER ---
         Box(
             modifier = Modifier.size(280.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Background Circle
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawArc(
                     color = Color.LightGray.copy(alpha = 0.1f),
@@ -113,7 +84,6 @@ fun TimerScreen(backStackEntry: NavBackStackEntry) {
                 )
             }
 
-            // Progress Arc
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawArc(
                     brush = Brush.sweepGradient(
@@ -138,17 +108,14 @@ fun TimerScreen(backStackEntry: NavBackStackEntry) {
 
         Spacer(Modifier.height(60.dp))
 
-        // --- 🕹️ CONTROL BUTTONS ---
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Reset Button
             SmallFloatingActionButton(
                 onClick = {
-                    stopAlarm()
-                    timerViewModel.reset()
+                    if (alarmRinging) stopAlarm() else timerViewModel.reset()
                 },
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -157,7 +124,6 @@ fun TimerScreen(backStackEntry: NavBackStackEntry) {
                 Icon(Icons.Default.Refresh, contentDescription = "Reset")
             }
 
-            // Start/Pause Button
             val containerColor = if (running) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primary
             val contentColor = if (running) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimary
             
@@ -165,7 +131,6 @@ fun TimerScreen(backStackEntry: NavBackStackEntry) {
                 onClick = {
                     if (alarmRinging) {
                         stopAlarm()
-                        timerViewModel.reset()
                     } else {
                         if (running) timerViewModel.pause() else timerViewModel.start()
                     }
@@ -184,8 +149,7 @@ fun TimerScreen(backStackEntry: NavBackStackEntry) {
                     modifier = Modifier.size(36.dp)
                 )
             }
-            
-            // Custom Time Button
+
             SmallFloatingActionButton(
                 onClick = { showCustomDialog = true },
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -198,10 +162,8 @@ fun TimerScreen(backStackEntry: NavBackStackEntry) {
 
         Spacer(Modifier.height(40.dp))
 
-        // --- 🚩 PRESETS ---
         Text(
             "Quick Presets", 
-            modifier = Modifier.align(Alignment.Start),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold
         )
@@ -217,7 +179,12 @@ fun TimerScreen(backStackEntry: NavBackStackEntry) {
                     label = "${mins}m",
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        stopAlarm()
+                        if (alarmRinging) {
+                            val intent = Intent(context, TimerService::class.java).apply {
+                                action = TimerService.ACTION_STOP_ALARM_SOUND
+                            }
+                            context.startService(intent)
+                        }
                         timerViewModel.setTime(mins * 60)
                     }
                 )
@@ -228,7 +195,12 @@ fun TimerScreen(backStackEntry: NavBackStackEntry) {
             CustomTimeDialog(
                 onDismiss = { showCustomDialog = false },
                 onConfirm = { total ->
-                    stopAlarm()
+                    if (alarmRinging) {
+                        val intent = Intent(context, TimerService::class.java).apply {
+                            action = TimerService.ACTION_STOP_ALARM_SOUND
+                        }
+                        context.startService(intent)
+                    }
                     timerViewModel.setTime(total)
                     showCustomDialog = false
                 }

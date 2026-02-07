@@ -130,12 +130,9 @@ fun AddAlarmScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
                             ) {
-                                if (!is24HourPref) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
@@ -160,21 +157,14 @@ fun AddAlarmScreen(
                                 }
                                 
                                 if (!is24HourPref) {
-                                    Box(
-                                        modifier = Modifier.weight(1f),
-                                        contentAlignment = Alignment.CenterStart
-                                    ) {
-                                        Row {
-                                            Spacer(Modifier.width(20.dp))
-                                            AmPmWheelPremium(isAm) { am ->
-                                                isAm = am
-                                                hour24 = when {
-                                                    am && displayHour12 == 12 -> 0
-                                                    !am && displayHour12 == 12 -> 12
-                                                    am -> displayHour12
-                                                    else -> displayHour12 + 12
-                                                }
-                                            }
+                                    Spacer(Modifier.width(24.dp))
+                                    AmPmWheelPremium(isAm) { am ->
+                                        isAm = am
+                                        hour24 = when {
+                                            am && displayHour12 == 12 -> 0
+                                            !am && displayHour12 == 12 -> 12
+                                            am -> displayHour12
+                                            else -> displayHour12 + 12
                                         }
                                     }
                                 }

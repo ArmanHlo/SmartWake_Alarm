@@ -23,7 +23,6 @@ class AlarmReceiver : BroadcastReceiver() {
 
         Log.d("AlarmReceiver", "🔥 Alarm fired → id=$alarmId mission=$missionName")
 
-        // If it's a one-time alarm (no repeat days), disable it now so it doesn't show as enabled in the UI
         if (alarmId != -1) {
             val repository = AlarmRepository(AlarmDatabase.getDatabase(context.applicationContext).alarmDao())
             CoroutineScope(Dispatchers.IO).launch {
@@ -34,7 +33,6 @@ class AlarmReceiver : BroadcastReceiver() {
             }
         }
 
-        // 🚀 Reverting to Activity: Open AlarmActivity directly
         val alarmIntent = Intent(context, AlarmActivity::class.java).apply {
             putExtra("ALARM_ID", alarmId)
             putExtra(AlarmService.EXTRA_MISSION, missionName)
@@ -42,7 +40,6 @@ class AlarmReceiver : BroadcastReceiver() {
         }
         context.startActivity(alarmIntent)
 
-        // Start the alarm sound service
         val serviceIntent = Intent(context, AlarmService::class.java).apply {
             putExtra("ALARM_ID", alarmId)
             putExtra(AlarmService.EXTRA_MISSION, missionName)

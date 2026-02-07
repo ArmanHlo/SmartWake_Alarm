@@ -23,7 +23,6 @@ class BootReceiver : BroadcastReceiver() {
 
                 Log.d("BootReceiver", "System event: ${intent.action}")
 
-                // 🔥 Avoid ANR
                 val pendingResult = goAsync()
 
                 CoroutineScope(Dispatchers.IO).launch {

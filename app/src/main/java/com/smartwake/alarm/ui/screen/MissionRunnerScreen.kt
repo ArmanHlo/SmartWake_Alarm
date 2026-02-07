@@ -1,7 +1,5 @@
 package com.smartwake.alarm.ui.screen
 
-import android.util.Log
-import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -19,7 +17,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,10 +42,10 @@ fun MissionRunnerScreen(
     onSnooze: () -> Unit = {}
 ) {
     var started by remember(startedInitial) { mutableStateOf(startedInitial) }
-    var solvedCount by remember { mutableStateOf(0) }
+    var solvedCount by remember { mutableIntStateOf(0) }
     val totalQuestions = if (isPreview) 1 else 3
 
-    var timeLeft by remember { mutableStateOf(60) }
+    var timeLeft by remember { mutableIntStateOf(60) }
     var animatingSuccess by remember { mutableStateOf(false) }
 
     LaunchedEffect(started, solvedCount, animatingSuccess) {
@@ -79,7 +76,6 @@ fun MissionRunnerScreen(
     } else {
         val handleSuccess = {
             animatingSuccess = true
-            Unit
         }
 
         val handleFailure = {
@@ -106,7 +102,7 @@ fun MissionRunnerScreen(
                     if (!isPreview) {
                         Box(contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(
-                                progress = timeLeft / 60f,
+                                progress = { timeLeft / 60f },
                                 modifier = Modifier.size(48.dp),
                                 strokeWidth = 3.dp,
                                 color = if (timeLeft < 10) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
@@ -176,16 +172,13 @@ fun MissionRunnerScreen(
 
 @Composable
 fun PremiumSuccessAnimation(onFinished: () -> Unit) {
-    val scope = rememberCoroutineScope()
     var showConfetti by remember { mutableStateOf(false) }
-    var showCheck by remember { mutableStateOf(false) }
     
     val checkScale = remember { Animatable(0f) }
     val checkAlpha = remember { Animatable(0f) }
     val textYOffset = remember { Animatable(20f) }
 
     LaunchedEffect(Unit) {
-        showCheck = true
         launch {
             checkAlpha.animateTo(1f, tween(300))
         }
@@ -251,10 +244,6 @@ fun PremiumSuccessAnimation(onFinished: () -> Unit) {
 
 @Composable
 fun ConfettiEffect() {
-    val configuration = LocalConfiguration.current
-    val screenWidth = configuration.screenWidthDp.dp
-    val screenHeight = configuration.screenHeightDp.dp
-    
     val particles = remember {
         List(50) {
             ConfettiParticle(

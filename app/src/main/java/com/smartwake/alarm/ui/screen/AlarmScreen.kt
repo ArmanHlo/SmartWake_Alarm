@@ -138,7 +138,7 @@ fun AlarmScreen() {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(56.dp)) // Added more space to avoid status bar
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -376,6 +376,7 @@ fun AlarmCardPremium(
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.FlashOn, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(6.dp))
+                            @Suppress("DEPRECATION")
                             Text(formatMission(alarm.mission), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -412,7 +413,6 @@ fun EmptyAlarmsState() {
 private fun formatMission(mission: String): String {
     return try {
         val type = MissionType.valueOf(mission)
-        @Suppress("DEPRECATION")
         type.name.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
     } catch (e: Exception) {
         "None"
@@ -432,7 +432,7 @@ fun AlarmScreenPreview() {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item {
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(56.dp))
                     Column {
                         Text("SmartWake", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
                         Text("Your personal sleep assistant", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

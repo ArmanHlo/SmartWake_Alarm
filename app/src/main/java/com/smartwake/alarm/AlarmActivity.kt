@@ -19,6 +19,7 @@ import com.smartwake.alarm.ui.screen.ChallengeSuccessScreen
 import com.smartwake.alarm.ui.screen.DismissSnoozeScreen
 import com.smartwake.alarm.ui.screen.MissionRunnerScreen
 import com.smartwake.alarm.ui.screen.SnoozeCountdownScreen
+import com.smartwake.alarm.ui.screen.TimerDismissScreen
 import com.smartwake.alarm.ui.theme.SmartWakeAlarmTheme
 import kotlinx.coroutines.launch
 
@@ -29,17 +30,21 @@ class AlarmActivity : ComponentActivity() {
     private var isSolved = false
     private var isMissionStarted by mutableStateOf(false)
     private var alarmId: Int = -1
+    private var isTimerAlarm = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         alarmId = intent.getIntExtra("ALARM_ID", -1)
+        isTimerAlarm = intent.getBooleanExtra("IS_TIMER", false)
         isMissionStarted = intent.getBooleanExtra(AlarmService.EXTRA_IS_STARTED, false)
 
-        val repository = AlarmRepository(AlarmDatabase.getDatabase(applicationContext).alarmDao())
-        lifecycleScope.launch {
-            val entity = repository.getAlarmById(alarmId)
-            alarmEntity = entity
+        if (!isTimerAlarm) {
+            val repository = AlarmRepository(AlarmDatabase.getDatabase(applicationContext).alarmDao())
+            lifecycleScope.launch {
+                val entity = repository.getAlarmById(alarmId)
+                alarmEntity = entity
+            }
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -62,76 +67,92 @@ class AlarmActivity : ComponentActivity() {
 
         setContent {
             SmartWakeAlarmTheme {
-                val currentEntity = alarmEntity
-                val showSnooze = currentEntity?.let { 
-                    it.snooze && it.currentSnoozeCount < it.snoozeLimit 
-                } ?: true
-                
-                when (val state = alarmState) {
-                    is AlarmScreenState.Ringing -> {
-                        DismissSnoozeScreen(
-                            onDismiss = { stopAlarmAndClose() },
-                            onSnooze = { snoozeAlarm(state.missionType) },
-                            showSnooze = showSnooze
-                        )
-                    }
-                    is AlarmScreenState.Challenge -> {
-                        MissionRunnerScreen(
-                            mission = state.missionType,
-                            startedInitial = isMissionStarted,
-                            showSnooze = showSnooze,
-                            onStart = { 
-                                markMissionStarted()
-                                pauseAlarm() 
-                            },
-                            onSolved = {
-                                isSolved = true
-                                stopAlarm()
-                                disableOneTimeOrResetSnooze()
-                                alarmState = AlarmScreenState.Success
-                            },
-                            onFailed = { 
-                                isMissionStarted = false
-                                resumeAlarm() 
-                            },
-                            onSnooze = {
-                                snoozeAlarm(state.missionType)
-                            }
-                        )
-                    }
-                    is AlarmScreenState.Snoozed -> {
-                        SnoozeCountdownScreen(
-                            snoozeUntilMillis = state.untilMillis,
-                            onDismiss = { stopAlarmAndClose() },
-                            onFinished = {
-                                resumeAlarm()
-                                val currentMission = state.missionType
-                                alarmState = if (currentMission == MissionType.NONE) {
-                                    AlarmScreenState.Ringing(MissionType.NONE)
-                                } else {
-                                    AlarmScreenState.Challenge(currentMission)
+                if (isTimerAlarm) {
+                    TimerDismissScreen(
+                        onDismiss = { 
+                            stopTimerAlarm()
+                        }
+                    )
+                } else {
+                    val currentEntity = alarmEntity
+                    val showSnooze = currentEntity?.let { 
+                        it.snooze && it.currentSnoozeCount < it.snoozeLimit 
+                    } ?: true
+                    
+                    when (val state = alarmState) {
+                        is AlarmScreenState.Ringing -> {
+                            DismissSnoozeScreen(
+                                onDismiss = { stopAlarmAndClose() },
+                                onSnooze = { snoozeAlarm(state.missionType) },
+                                showSnooze = showSnooze
+                            )
+                        }
+                        is AlarmScreenState.Challenge -> {
+                            MissionRunnerScreen(
+                                mission = state.missionType,
+                                startedInitial = isMissionStarted,
+                                showSnooze = showSnooze,
+                                onStart = { 
+                                    markMissionStarted()
+                                    pauseAlarm() 
+                                },
+                                onSolved = {
+                                    isSolved = true
+                                    stopAlarm()
+                                    disableOneTimeOrResetSnooze()
+                                    alarmState = AlarmScreenState.Success
+                                },
+                                onFailed = { 
+                                    isMissionStarted = false
+                                    resumeAlarm() 
+                                },
+                                onSnooze = {
+                                    snoozeAlarm(state.missionType)
                                 }
-                            },
-                            onStartMission = {
-                                resumeAlarm()
-                                val currentMission = state.missionType
-                                alarmState = if (currentMission == MissionType.NONE) {
-                                    AlarmScreenState.Ringing(MissionType.NONE)
-                                } else {
-                                    AlarmScreenState.Challenge(currentMission)
+                            )
+                        }
+                        is AlarmScreenState.Snoozed -> {
+                            SnoozeCountdownScreen(
+                                snoozeUntilMillis = state.untilMillis,
+                                onDismiss = { stopAlarmAndClose() },
+                                onFinished = {
+                                    resumeAlarm()
+                                    val currentMission = state.missionType
+                                    alarmState = if (currentMission == MissionType.NONE) {
+                                        AlarmScreenState.Ringing(MissionType.NONE)
+                                    } else {
+                                        AlarmScreenState.Challenge(currentMission)
+                                    }
+                                },
+                                onStartMission = {
+                                    resumeAlarm()
+                                    val currentMission = state.missionType
+                                    alarmState = if (currentMission == MissionType.NONE) {
+                                        AlarmScreenState.Ringing(MissionType.NONE)
+                                    } else {
+                                        AlarmScreenState.Challenge(currentMission)
+                                    }
+                                    AlarmScheduler.cancel(this@AlarmActivity, alarmId)
                                 }
-                                AlarmScheduler.cancel(this@AlarmActivity, alarmId)
-                            }
-                        )
-                    }
-                    is AlarmScreenState.Success -> {
-                        ChallengeSuccessScreen(
-                            onFinished = { navigateToMainAndFinish() }
-                        )
+                            )
+                        }
+                        is AlarmScreenState.Success -> {
+                            ChallengeSuccessScreen(
+                                onFinished = { navigateToMainAndFinish() }
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    private fun stopTimerAlarm() {
+        val intent = Intent(this, TimerService::class.java).apply {
+            action = TimerService.ACTION_STOP_ALARM_SOUND
+        }
+        startService(intent)
+        finishAndRemoveTask()
     }
 
     override fun onNewIntent(intent: Intent) {

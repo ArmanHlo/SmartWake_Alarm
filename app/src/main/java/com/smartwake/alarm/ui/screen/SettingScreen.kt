@@ -213,11 +213,6 @@ fun SettingScreen(
                             putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(ringtoneUri))
                         }
                         ringtoneLauncher.launch(intent)
-                    },
-                    trailing = {
-                        IconButton(onClick = { playPreview() }) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = "Preview")
-                        }
                     }
                 )
             }

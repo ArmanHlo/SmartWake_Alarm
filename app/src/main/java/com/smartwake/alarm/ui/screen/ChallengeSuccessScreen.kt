@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -42,6 +43,9 @@ fun ChallengeSuccessScreen(onFinished: () -> Unit) {
             else -> "Sweet Dreams!"
         }
     }
+
+    // Split greeting into words for stacked centered layout
+    val greetingWords = greeting.split(" ")
 
     LaunchedEffect(Unit) {
         launch {
@@ -107,16 +111,22 @@ fun ChallengeSuccessScreen(onFinished: () -> Unit) {
 
             Spacer(Modifier.height(48.dp))
 
-            Text(
-                text = greeting.uppercase(),
-                style = MaterialTheme.typography.displaySmall,
-                color = Color.White,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 6.sp,
-                modifier = Modifier
-                    .alpha(textAlpha.value)
-                    .offset(y = textYOffset.value.dp)
-            )
+            // Vertically stacked and horizontally centered greeting words
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                greetingWords.forEach { word ->
+                    Text(
+                        text = word.uppercase(),
+                        style = MaterialTheme.typography.displaySmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 6.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .alpha(textAlpha.value)
+                            .offset(y = textYOffset.value.dp)
+                    )
+                }
+            }
 
             Spacer(Modifier.height(16.dp))
 
@@ -126,12 +136,13 @@ fun ChallengeSuccessScreen(onFinished: () -> Unit) {
                 color = Color.White.copy(alpha = 0.5f),
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 3.sp,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .alpha(textAlpha.value)
                     .offset(y = (textYOffset.value * 0.5f).dp)
             )
             
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
             
             Box(
                 modifier = Modifier

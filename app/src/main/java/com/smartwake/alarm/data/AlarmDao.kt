@@ -6,18 +6,12 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AlarmDao {
 
-    /* ================= INSERT ================= */
-
-    // Insert returns generated ID
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(alarm: AlarmEntity): Long
 
-    /* ================= UPDATE ================= */
 
     @Update
     suspend fun update(alarm: AlarmEntity)
-
-    /* ================= DELETE ================= */
 
     @Delete
     suspend fun delete(alarm: AlarmEntity)
@@ -25,9 +19,6 @@ interface AlarmDao {
     @Query("DELETE FROM alarms")
     suspend fun deleteAll()
 
-    /* ================= QUERIES ================= */
-
-    // Sorted like real clock app (next alarm order)
     @Query("""
         SELECT * FROM alarms
         ORDER BY enabled DESC, hour ASC, minute ASC

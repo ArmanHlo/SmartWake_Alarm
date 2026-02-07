@@ -55,13 +55,11 @@ fun StopwatchScreen() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(40.dp))
-        
-        // --- ⏱️ PREMIUM CIRCULAR STOPWATCH ---
+
         Box(
             modifier = Modifier.size(280.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Background Circle
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawArc(
                     color = Color.LightGray.copy(alpha = 0.1f),
@@ -104,7 +102,6 @@ fun StopwatchScreen() {
 
         Spacer(Modifier.height(60.dp))
 
-        // --- 🕹️ CONTROL BUTTONS ---
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -123,7 +120,6 @@ fun StopwatchScreen() {
                 Icon(if (running) Icons.Default.Flag else Icons.Default.Refresh, contentDescription = null)
             }
 
-            // Start/Pause Button
             val containerColor = if (running) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primary
             val contentColor = if (running) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimary
             
@@ -143,12 +139,11 @@ fun StopwatchScreen() {
                 )
             }
             
-            Spacer(Modifier.size(48.dp)) // Padding to balance
+            Spacer(Modifier.size(48.dp))
         }
 
         Spacer(Modifier.height(40.dp))
 
-        // --- 🚩 LAP LIST ---
         Text(
             "Laps", 
             modifier = Modifier.align(Alignment.Start),
